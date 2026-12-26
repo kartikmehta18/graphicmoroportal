@@ -25,6 +25,9 @@ export function Popover({ trigger, children, align = "start", className, role = 
   const anchor = useRef<HTMLSpanElement>(null);
   const close = () => {
     setOpen(false);
+    // It may close after a slow save. Someone who is typing elsewhere by then keeps their focus.
+    const at = document.activeElement;
+    if (at && at !== document.body && !at.closest("[data-floating]")) return;
     anchor.current?.querySelector<HTMLElement>("button,[tabindex]")?.focus({ preventScroll: true });
   };
   return (

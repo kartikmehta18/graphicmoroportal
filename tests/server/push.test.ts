@@ -31,14 +31,16 @@ async function message(channel: string, over: object = {}, reply?: string) {
 /** Stands in for Firebase Messaging and remembers which people were reached. */
 function fake(errors: Record<string, { code: string; message?: string }> = {}) {
   const sent: { to: string[]; data: Record<string, string> }[] = [];
+  const topics: (string | undefined)[] = [];
   const client: PushClient = {
     sendEachForMulticast: async (m: MulticastMessage) => {
+      topics.push(m.webpush?.headers?.Topic);
       sent.push({ to: m.tokens.filter((t) => !errors[t]).map((t) => t.replace("token-", "")).sort(), data: m.data! });
       const responses = m.tokens.map((t) => (errors[t] ? { success: false, error: errors[t] } : { success: true, messageId: "x" }));
       return { responses, successCount: 0, failureCount: 0 } as never;
     },
   };
-  return { client, sent };
+  return { client, sent, topics };
 }
 const outbox = async (uid: string) => (await db.collection("devOutbox").where("to", "==", uid).get()).docs.map((d) => d.data());
 
@@ -149,6 +151,13 @@ describe("chat", () => {
     expect((await Promise.all([ask(), ask()])).sort()).toEqual(["already-sent", "sent"]);
     expect(sent).toEqual([{ to: [bob, cat].sort(), data: { title: "Ann Lee in #news", body: "Hello team", url: `/w/${id}/chat/news`, tag: "chat-news" } }]);
   });
+  it("waiting messages of one conversation replace each other, inbox items do not", async () => {
+    const { client, topics } = fake();
+    for (const c of ["news", "news", "dm_1"]) await pushChatMessage(db, ann, at(c, await message(c)), { client });
+    await pushNotifications(db, id, [await item({})], { actorId: ann, client });
+    expect(topics[0]).toMatch(/^[\w-]{1,32}$/); // the limit of the web push standard
+    expect([topics[1] === topics[0], topics[2] === topics[0], topics[3]]).toEqual([true, false, undefined]);
+  });
   it("follows the chat setting, with direct messages apart", async () => {
     const { client, sent } = fake();
     await prefs(bob, { pushChat: "direct" });
@@ -192,6 +201,24 @@ describe("devices", () => {
     await registerDevice(db, cat, { ...shared, token: `token-renewed-${id}` }, 5);
     expect((await db.doc(`users/${cat}/devices/shared-browser`).get()).data()).toMatchObject({ token: `token-renewed-${id}`, lastSeenAt: 5 });
     await db.doc(`users/${cat}/devices/shared-browser`).delete();
+  });
+  it("tells a browser that comes back whether it was removed or needs a new token", async () => {
+    const d = { deviceId: "returning-1", token: `token-returning-${id}`, label: "Chrome" };
+    const ref = db.doc(`users/${bob}/devices/returning-1`);
+    expect(await registerDevice(db, bob, d)).toBe("saved");
+    expect(await registerDevice(db, bob, { ...d, again: true })).toBe("saved");
+    await ref.delete(); // in the list of devices
+    expect(await registerDevice(db, bob, { ...d, again: true })).toBe("removed");
+    expect((await ref.get()).exists).toBe(false);
+    expect(await registerDevice(db, bob, d)).toBe("saved"); // turned on again
+    const { client } = fake({ [d.token]: { code: "messaging/registration-token-not-registered" } });
+    await pushNotifications(db, id, [await item({})], { actorId: ann, client });
+    expect(await registerDevice(db, bob, { ...d, again: true })).toBe("expired");
+    await registerDevice(db, bob, d);
+    await registerDevice(db, cat, d); // someone else used this browser
+    expect(await registerDevice(db, bob, { ...d, again: true })).toBe("expired");
+    expect((await db.doc(`users/${cat}/devices/returning-1`).get()).exists).toBe(true);
+    await db.doc(`users/${cat}/devices/returning-1`).delete();
   });
   it("forgets browsers that are gone and keeps the others", async () => {
     const add = (key: string) => registerDevice(db, bob, { deviceId: key, token: `token-${key}-${id}`, label: "Old" });
@@ -244,5 +271,17 @@ describe("scheduled job", () => {
     await runJobs(db, NOW, id);
     await runJobs(db, NOW + 60_000, id);
     expect((await outbox(cat)).filter((m) => m.title === "Due today: Invoice")).toMatchObject([{ url: `/w/${id}/l/l1?task=t9` }]);
+  });
+  it("pushes what a due-date automation tells people and posts in a channel", async () => {
+    await ws().collection("members").doc(dan).set({ name: "Dan" });
+    await ws().collection("lists").doc("l1").set({ name: "Launch", spaceId: "s1", folderId: null, order: 1 });
+    await ws().collection("automations").doc("a1").set({
+      name: "Chase", enabled: true, spaceId: "s1", listId: null, trigger: { type: "due", offsetDays: 0 }, conditions: [], createdBy: ann, createdAt: 1,
+      actions: [{ type: "notify", target: "user", userId: dan, text: "Please check the invoice" }, { type: "postToChannel", channelId: "news", text: "An invoice is due" }],
+    });
+    await runJobs(db, NOW, id);
+    await runJobs(db, NOW + 60_000, id);
+    expect((await outbox(dan)).filter((m) => m.title === "Please check the invoice")).toHaveLength(1);
+    expect((await outbox(bob)).filter((m) => m.title === "Ann Lee in #news" && m.body.startsWith("An invoice is due"))).toHaveLength(1);
   });
 });

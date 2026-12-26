@@ -120,7 +120,7 @@ export function PostEditor({ post, defaults, goal, now, onClose }: { post: Post 
         </div>
       }>
         {post && <Notice post={post} state={live!} action={publishButton} />}
-        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
           <fieldset disabled={published} className="min-w-0 space-y-4">
             <Field label="Title" error={errors.title} hint="Names the post here and heads the channel message. It is not part of the copied text.">
               {(p) => <Input {...p} data-autofocus maxLength={200} value={v.title} onChange={(e) => set({ title: e.target.value })} />}
@@ -131,7 +131,7 @@ export function PostEditor({ post, defaults, goal, now, onClose }: { post: Post 
               <Counts input={v} />
             </div>
             <Field label="Link to an image or video (optional)" error={errors.mediaUrl}>{(p) => <Input {...p} type="url" inputMode="url" placeholder="https://" value={v.mediaUrl} onChange={(e) => set({ mediaUrl: e.target.value.trim() })} />}</Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Owner">
                 {(p) => <Select {...p} value={v.ownerId} onChange={(e) => set({ ownerId: e.target.value })}>
                   {!members.some((m) => m.id === v.ownerId) && <option value={v.ownerId}>{person(v.ownerId).name}</option>}

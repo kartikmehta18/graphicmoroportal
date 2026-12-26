@@ -36,7 +36,7 @@ function MyRow({ task, day }: { task: Task; day: Day }) {
       <span className="flex h-7 items-center"><DoneBox done={false} title={task.title} onToggle={() => act.toggleDone(task)} /></span>
       <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-2">
         <div className="min-w-0 flex-1 pt-0.5 sm:pt-0">
-          <span className="flex min-w-0 items-center gap-2"><button type="button" onClick={() => openTask(task.id)} className="min-w-0 truncate rounded text-left hover:underline">{task.title}</button><Counts task={task} subs={tasks.filter((t) => t.parentId === task.id)} /></span>
+          <span className="flex min-w-0 items-center gap-2"><button type="button" onClick={() => openTask(task.id)} className="min-w-0 truncate rounded text-left hover:underline pointer-coarse:py-1">{task.title}</button><Counts task={task} subs={tasks.filter((t) => t.parentId === task.id)} /></span>
           <span className="block truncate text-xs text-ink-3">{parent ? `Part of ${parent.title} in ${list ?? "a deleted list"}` : list}</span>
         </div>
         <div className="-ml-1.5 flex items-center sm:ml-0">
@@ -66,7 +66,7 @@ function QuickAdd({ day }: { day: Day }) {
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="flex flex-wrap items-center gap-2 rounded-lg border border-line-strong bg-surface p-1.5 focus-within:border-brand">
       <Plus className="ml-1.5 size-4 shrink-0 text-ink-3" aria-hidden />
       <input value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} aria-label="Add a task for today" placeholder="Add a task for today" className="h-8 min-w-40 flex-1 bg-transparent text-sm outline-none" />
-      <Select aria-label="List for the new task" value={list.id} onChange={(e) => setListId(e.target.value)} size="sm" className="max-w-44 min-w-0 flex-1 sm:flex-none">
+      <Select aria-label="List for the new task" value={list.id} onChange={(e) => setListId(e.target.value)} size="sm" className="max-w-44 min-w-28 flex-1 sm:flex-none">
         {spaces.map((s) => <optgroup key={s.id} label={s.name}>{lists.filter((l) => l.spaceId === s.id).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>)}
       </Select>
       <Button type="submit" size="sm" variant="primary" disabled={!title.trim()}>Add</Button>
@@ -102,7 +102,7 @@ export function TodayPage() {
     <>
       <PageHeader title={`${hello}, ${person(uid).name.split(" ")[0]}`} eyebrow={format(now, "EEEE, d MMMM yyyy")} actions={<Button size="sm" variant="primary" icon={Plus} onClick={() => newTask({ dueDate: day, assigneeIds: [uid] })}>New task</Button>} />
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-6 px-4 py-5 sm:px-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="mx-auto grid grid-cols-1 max-w-6xl gap-x-8 gap-y-6 px-4 py-5 sm:px-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-5">
             {!update.loading && !update.error && !update.data && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-sun-soft px-3.5 py-2.5 text-sun-ink">
@@ -141,7 +141,7 @@ export function TodayPage() {
                 <p className="mb-1.5 text-[13px] text-ink-3">Overdue tasks you created for someone else.</p>
                 <ul className={card}>{waiting.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 border-t border-line px-3 py-2 first:border-t-0">
-                    <div className="min-w-0 flex-1"><button type="button" onClick={() => openTask(t.id)} className="block max-w-full truncate rounded text-left hover:underline">{t.title}</button><span className="block truncate text-xs text-ink-3"><span className="text-danger">Due {dayLabel(t.dueDate!)}</span> · {lists.find((l) => l.id === t.listId)?.name}</span></div>
+                    <div className="min-w-0 flex-1"><button type="button" onClick={() => openTask(t.id)} className="block max-w-full truncate rounded text-left hover:underline pointer-coarse:py-1">{t.title}</button><span className="block truncate text-xs text-ink-3"><span className="text-danger">Due {dayLabel(t.dueDate!)}</span> · {lists.find((l) => l.id === t.listId)?.name}</span></div>
                     <AvatarStack people={t.assigneeIds.map(person)} />
                   </li>
                 ))}</ul>

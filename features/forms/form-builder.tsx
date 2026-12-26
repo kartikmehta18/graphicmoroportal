@@ -106,7 +106,7 @@ export function FormBuilder({ form }: { form: Form }) {
         {tab === "answers" && <AnswerList form={form} listGone={!savedList} />}
         {tab === "preview" && <div className="p-4 sm:p-8"><PreviewPanel>{preview}</PreviewPanel></div>}
         {tab === "edit" && (
-          <div className="mx-auto grid max-w-6xl items-start gap-6 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <div className="mx-auto grid grid-cols-1 max-w-6xl items-start gap-6 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
             <div className="min-w-0 space-y-6">
               {!canEdit && <p className="rounded-lg bg-sun-soft px-3 py-2 text-[13px] text-sun-ink">Only {person(form.createdBy).name} and admins can change this form.</p>}
               <fieldset disabled={!canEdit} className="min-w-0 space-y-6">
@@ -117,7 +117,7 @@ export function FormBuilder({ form }: { form: Form }) {
                 <Questions value={v.questions} errors={errors} openId={openId} onOpen={setOpenId} onChange={(questions) => set({ questions })} disabled={!canEdit} />
                 <section aria-label="What happens with an answer" className="space-y-4 border-t border-line pt-5">
                   <h2 className="text-[15px] font-semibold">What happens with an answer</h2>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="It becomes a task in" error={errors.list ?? (list ? null : problems.list)}>
                       {(p) => <Select {...p} value={v.listId} onChange={(e) => { const l = lists.find((x) => x.id === e.target.value); if (l) set({ listId: l.id, spaceId: l.spaceId }); }}><ListOptions gone={list ? undefined : v.listId} /></Select>}
                     </Field>

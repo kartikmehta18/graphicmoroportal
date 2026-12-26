@@ -88,7 +88,7 @@ function DayView({ day, now, goToDay }: { day: Day; now: Day; goToDay: (d: Day |
   const missing = members.filter((m) => !posted.some((u) => u.authorId === m.id));
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
       <div className="space-y-4">
         <h2 className="font-display text-xl font-semibold">{longDay(day)}</h2>
         {day === now && lateDraft && (

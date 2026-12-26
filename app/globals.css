@@ -1,6 +1,20 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* "short" is a phone held sideways. "roomy" is wide enough and tall enough for full toolbars. */
+@custom-variant short (@media (max-height: 30rem));
+@custom-variant roomy (@media (min-width: 40rem) and (min-height: 30.01rem));
+/* Gives small controls a larger touch area without changing how they look. */
+@utility tap {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.5rem -0.375rem;
+    }
+  }
+}
 
 /*
  * Graphic Moron house theme, requested by the owner to match their studio site. It replaces the evergreen/sage look.
@@ -127,6 +141,19 @@
     outline: 2px solid var(--brand);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+  /* iPhones zoom the whole page into any smaller text box. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+    input[type="checkbox"],
+    input[type="radio"] {
+      min-width: 1.25rem;
+      min-height: 1.25rem;
+    }
   }
   ::placeholder {
     color: var(--ink-3);

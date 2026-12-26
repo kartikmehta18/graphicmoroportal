@@ -127,7 +127,7 @@ export function Builder({ id, initial, onClose }: { id: string | null; initial: 
 
 function Part({ word, error, children }: { word: string; error?: string; children: ReactNode }) {
   return (
-    <fieldset className="grid gap-x-3 gap-y-1.5 sm:grid-cols-[3.25rem_minmax(0,1fr)]">
+    <fieldset className="grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-[3.25rem_minmax(0,1fr)]">
       <legend className="sr-only">{word}</legend>
       <span aria-hidden className="text-sm leading-8 font-semibold">{word}</span>
       <div className="flex min-w-0 flex-wrap items-center gap-2">{children}{error && <p className="w-full text-xs text-danger">{error}</p>}</div>

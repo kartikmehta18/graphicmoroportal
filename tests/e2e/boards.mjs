@@ -152,7 +152,7 @@ async function dash() {
   await cell("Reminders").getByRole("checkbox", { name: "Call the printer" }).click();
   await until("ticking a box in a note saves", async () => val((await stored()).at(-1).config.mapValue.fields.text).includes("[x] Call"));
 
-  // Two people change different widgets at the same time.
+  // Two people change different widgets at the same time. The browser may log one 400 here: the late save is refused, then tried again.
   const ben = await join(w, "Ben Okafor");
   await ben.goto(w.at(`dashboards/${did}`));
   await ben.getByRole("button", { name: "Edit", exact: true }).click();
@@ -240,9 +240,9 @@ async function board() {
   await asha.keyboard.press("a"); await drag(asha, p(300, 200), p(560, 200));
   await asha.keyboard.press("a"); await drag(asha, p(600, 200), p(840, 200));
   await until("shapes, text, pen and arrows are saved", async () => (await items()).length === 8);
-  const arrow = (await of("arrow"))[0];
   const note = (await of("note"))[0];
-  check(val(arrow.fromId) === note.id && !!val(arrow.toId), "the arrow is tied to both items");
+  const arrow = (await of("arrow")).find((a) => val(a.fromId) === note.id);
+  check(arrow && !!val(arrow.toId), "the arrow is tied to both items");
   check((await of("pen"))[0].points.arrayValue.values.length < 62, "the pen stroke is simplified");
 
   // The arrow follows the note while it moves, and one undo brings the note back.

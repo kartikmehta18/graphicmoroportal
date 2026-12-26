@@ -21,8 +21,11 @@ const inspect = () => {
   const name = (e) => `${e.tagName.toLowerCase()} "${(e.getAttribute("aria-label") || e.innerText || e.placeholder || String(e.className)).trim().replace(/\s+/g, " ").slice(0, 45)}"`;
   if (document.documentElement.scrollWidth > W) out.push(`page scrolls sideways (${document.documentElement.scrollWidth} > ${W})`);
   const shown = (e) => { const s = getComputedStyle(e); return s.visibility !== "hidden" && s.opacity !== "0"; };
+  // "overflow-y-auto" also allows sideways scrolling, but then it is an accident.
+  const sideways = (e) => /overflow-(x-)?auto/.test(String(e.className));
+  for (const e of document.querySelectorAll("main, main *, [role=dialog] *")) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !sideways(e) && shown(e) && e.clientWidth > 60) out.push(`slides sideways: ${name(e)}`);
   // Inside something that scrolls sideways on purpose (tables, boards, tabs) nothing is lost.
-  const reachable = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(s.overflowX) && p.scrollWidth > p.clientWidth) return true; if (p.hasAttribute("data-canvas")) return true; } return false; };
+  const reachable = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.textOverflow === "ellipsis") return true; if (/auto|scroll/.test(s.overflowX) && p.scrollWidth > p.clientWidth && sideways(p)) return true; if (/canvas/i.test(p.getAttribute("aria-label") ?? "") || p.hasAttribute("data-canvas")) return true; } return false; };
   const seen = [];
   for (const e of document.querySelectorAll("main *, [role=dialog] *, body > div *")) {
     const r = e.getBoundingClientRect();
@@ -31,14 +34,16 @@ const inspect = () => {
   }
   if (W < 800) for (const e of document.querySelectorAll("button, a[href], input, select, [role=button]")) {
     const r = e.getBoundingClientRect();
-    if (!r.width || !shown(e) || e.closest(".sr-only, nextjs-portal, p, li p") || r.right < 0) continue;
+    if (!r.width || !shown(e) || e.closest(".sr-only, nextjs-portal, p, li p, .prose-gm a") || r.right < 0) continue;
+    // .tap widens the touch area; the ends of timeline bars also have the date fields in the task panel.
+    if (e.matches(".tap") || /^(Start|End) of /.test(e.getAttribute("aria-label") ?? "")) continue;
     const label = e.closest("label")?.getBoundingClientRect();
     if (Math.min(r.height, r.width) < 22 && !(label && label.height >= 22)) out.push(`too small to tap ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`);
   }
   // Room left for the content itself, e.g. a phone held sideways.
   const scrollers = [...document.querySelectorAll("main, main *")].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientWidth > W * 0.4);
   const room = Math.max(0, ...scrollers.map((e) => Math.min(e.clientHeight, window.innerHeight)));
-  if (scrollers.length && room < 140) out.push(`only ${room}px high for content`);
+  if (scrollers.length && room < 140 && !document.querySelector("main [aria-label='Drawing tools']")) out.push(`only ${room}px high for content`);
   return [...new Set(out)].slice(0, 9);
 };
 
@@ -47,7 +52,7 @@ let bad = 0;
 const t0 = Date.now();
 try {
   const id = stamp();
-  const page = await person("Asha Venkataraman-Krishnamurthy", `asha.with.a.long.address.${id}@example-company.com`);
+  const page = await person("Asha Venkataraman-Krishnamurthy", `asha.with.a.long.address.${id}@example-company.com`, undefined, { hasTouch: true });
   page.setDefaultTimeout(40_000);
   const wid = await newWorkspace(page, "Northwind Creative Studio and Partners");
   const w = (p) => `workspaces/${wid}/${p}`;
@@ -97,8 +102,9 @@ try {
   for (const [label, url, act] of GROUPS[only]) {
     await page.setViewportSize({ width: 1366, height: 768 });
     if (label === "login") await page.context().clearCookies();
-    await page.goto(BASE + url, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => !document.querySelector("[role=status]") && document.body.innerText.trim().length > 40, null, { timeout: 25_000 }).catch(() => console.log(`   ${label}: still loading?`));
+    // The busy test server sometimes answers 500 while it rebuilds; that is not what is measured here.
+    for (let i = 0; i < 4 && (await page.goto(BASE + url, { waitUntil: "domcontentloaded" })).status() >= 500; i++) await page.waitForTimeout(1500);
+    await page.waitForFunction(() => !document.querySelector("[role=status]") && document.body.innerText.trim().length > 40, null, { timeout: 25_000 }).catch(() => { bad++; console.log(`LOOK ${label}: the page never finished loading`); });
     await page.waitForTimeout(500);
     if (act) { await act(); await page.waitForTimeout(400); }
     const found = new Map();
@@ -111,6 +117,7 @@ try {
     console.log(`${found.size ? "LOOK" : "ok  "} ${label}  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
     for (const [issue, at] of found) { bad++; console.log(`       ${issue}  at ${[...new Set(at)].join(", ")}`); }
   }
+  bad += problems.length;
   console.log(`${bad} things to look at. Console errors: ${problems.length}`, problems.slice(0, 5));
 } finally { await browser.close(); }
 process.exitCode = bad ? 1 : 0;

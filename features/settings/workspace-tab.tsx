@@ -17,7 +17,7 @@ export function WorkspaceTab() {
   if (isAdmin) return <WorkspaceForm />;
   return (
     <Section title="Workspace" intro={`Only admins can change these settings. ${person(workspace.ownerId).name} owns this workspace.`}>
-      <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-[10rem_1fr]">
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-[10rem_1fr]">
         {([["Name", workspace.name], ["Timezone", zoneLabel(workspace.timezone)], ["Daily digest", workspace.digestEnabled ? `Emailed after ${hourLabel(workspace.digestHour)}` : "Off"]] as const).map(([k, v]) => (
           <div key={k} className="contents"><dt className="text-ink-3">{k}</dt><dd className="font-medium">{v}</dd></div>
         ))}
@@ -55,7 +55,7 @@ function WorkspaceForm() {
         </div>
       </Section>
       <Section title="Daily digest" intro="One email a day for each person: their overdue and due tasks, teammates who are stuck, and a reminder to post an update. Nothing is sent when there is nothing to say.">
-        <Setting title="Send the digest" note="People can turn off their own copy in My profile." control={<Switch label="Send the daily digest" checked={v.digestEnabled} onChange={(digestEnabled) => set({ digestEnabled })} />} />
+        <Setting title="Send the digest" note="People can turn off their own copy in Notifications." control={<Switch label="Send the daily digest" checked={v.digestEnabled} onChange={(digestEnabled) => set({ digestEnabled })} />} />
         {v.digestEnabled && (
           <div className="pt-2">
             <Field label="Send after" hint={`In the workspace timezone, ${zoneLabel(v.timezone)}.`}>

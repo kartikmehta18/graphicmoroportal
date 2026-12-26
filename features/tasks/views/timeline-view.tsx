@@ -135,7 +135,7 @@ export function TimelineView({ rows, day }: ViewProps) {
                   <li key={t.id} className="flex border-b border-line/60" style={{ height: ROW }}>
                     <div className={cn("sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-line bg-surface px-3", NAMES)}>
                       <StatusDot status={status} />
-                      <button type="button" onClick={() => openTask(t.id)} title={t.title} className="min-w-0 truncate text-left text-[13px] hover:underline">{t.title}</button>
+                      <button type="button" onClick={() => openTask(t.id)} title={t.title} className="min-w-0 truncate text-left text-[13px] hover:underline pointer-coarse:py-1.5">{t.title}</button>
                     </div>
                     <div className="relative" style={{ width }}>
                       <div className={cn("group/bar absolute top-1 h-7", live?.id === t.id && "z-10")} style={{ left: bar.left + 1, width: bar.right - bar.left - 2 }}>
@@ -155,7 +155,7 @@ export function TimelineView({ rows, day }: ViewProps) {
               {undated.map((t) => (
                 <li key={t.id} className="flex border-b border-line/60" style={{ height: ROW }}>
                   <div className={cn("sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-line bg-surface px-3", NAMES)}>
-                    <StatusDot status={statusOf(t)} /><button type="button" onClick={() => openTask(t.id)} title={t.title} className="min-w-0 truncate text-left text-[13px] hover:underline">{t.title}</button>
+                    <StatusDot status={statusOf(t)} /><button type="button" onClick={() => openTask(t.id)} title={t.title} className="min-w-0 truncate text-left text-[13px] hover:underline pointer-coarse:py-1.5">{t.title}</button>
                   </div>
                   <button type="button" aria-label={`Set a due date for ${t.title}. From the keyboard this picks today.`} className="relative text-left hover:bg-brand-soft/50" style={{ width }}
                     onClick={(e) => act.due(t, e.detail === 0 ? day : shiftDay(from, Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / w)))}>

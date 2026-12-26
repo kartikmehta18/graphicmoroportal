@@ -8,7 +8,7 @@ import { plainText } from "@/components/ui/markdown";
 import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/lib/auth-context";
 import { col } from "@/lib/data/core";
-import { askLater, resumePush, showLocal, turnOnPush, usePush } from "@/lib/push/client";
+import { askLater, isPushChoice, resumePush, showLocal, turnOnPush, usePush } from "@/lib/push/client";
 import { isQuiet, readPrefs, wantsItem } from "@/lib/push/rules";
 import type { Notification } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -30,7 +30,7 @@ export function NotificationPrompt() {
     else if (answer === "denied") toast("Your browser blocked notifications. Settings > Notifications shows how to allow them.", { tone: "error" });
   };
   return (
-    <section aria-label="Turn on notifications" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-sun-soft px-4 py-2 text-[13px] text-sun-ink sm:px-6">
+    <section aria-label="Turn on notifications" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-sun-soft px-4 py-2 text-[13px] text-sun-ink sm:px-6 short:hidden">
       <BellRing className="size-4 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1 basis-52 font-medium">Get notified about updates, posts and messages</p>
       <div className="flex gap-2">
@@ -47,13 +47,15 @@ function useResume(uid: string) {
     let status: PermissionStatus | undefined;
     let gone = false;
     const resume = () => void resumePush(uid);
+    const elsewhere = (e: StorageEvent) => { if (isPushChoice(e, uid)) resume(); };
     resume();
+    window.addEventListener("storage", elsewhere);
     navigator.permissions?.query({ name: "notifications" }).then((s) => {
       if (gone) return;
       status = s;
       s.addEventListener("change", resume);
     }, () => { /* older Safari: the state is read again on the next visit */ });
-    return () => { gone = true; status?.removeEventListener("change", resume); };
+    return () => { gone = true; window.removeEventListener("storage", elsewhere); status?.removeEventListener("change", resume); };
   }, [uid]);
 }
 
@@ -91,7 +93,8 @@ function useUnreadBadge() {
     o.observe(document.head, { childList: true, subtree: true, characterData: true });
     const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     (unread ? nav.setAppBadge?.(unread) : nav.clearAppBadge?.())?.catch(() => {});
-    return () => { o.disconnect(); document.title = bare(); };
+    // Signing out must not leave this person's number on the icon.
+    return () => { o.disconnect(); document.title = bare(); nav.clearAppBadge?.()?.catch(() => {}); };
   }, [unread]);
 }
 

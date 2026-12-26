@@ -7,8 +7,8 @@ export async function launch() {
   const browser = await chromium.launch({ channel: "chrome" });
   const problems = [];
   /** A separate signed-in person. */
-  const person = async (name, email, viewport = { width: 1360, height: 850 }) => {
-    const context = await browser.newContext({ viewport });
+  const person = async (name, email, viewport = { width: 1360, height: 850 }, options = {}) => {
+    const context = await browser.newContext({ viewport, ...options });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
     page.setDefaultNavigationTimeout(60_000); // the dev server compiles pages on demand

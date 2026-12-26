@@ -25,6 +25,7 @@ const START: PushState = { support: "loading", permission: "default", on: false,
 const DAY = 86_400_000;
 const LATER = "gm-push-later";
 const DEVICE = "gm-push-device";
+const KEY = "gm-push-key";
 const mineKey = (uid: string) => `gm-push/${uid}`;
 /** `off` is a choice this person made in this browser. `token` and `at` belong to the last registration. */
 type Saved = { off?: true; token?: string; at?: number };
@@ -73,13 +74,21 @@ async function newToken(): Promise<string> {
   if (usingEmulators) return `emulator-${deviceId()}`; // the local setup never talks to Google
   const { getMessaging, getToken, isSupported } = await import("firebase/messaging");
   if (!(await isSupported())) throw new Error("push is not supported");
-  return within(30_000, getToken(getMessaging(app), { vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || undefined, serviceWorkerRegistration: reg }));
+  const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || "";
+  // A subscription only works with the key it was made with.
+  if ((read(KEY) ?? vapidKey) !== vapidKey) await dropToken();
+  write(KEY, vapidKey);
+  return within(30_000, getToken(getMessaging(app), { vapidKey: vapidKey || undefined, serviceWorkerRegistration: reg }));
 }
-/** Ends this browser's registration with Google, so nothing more reaches it, whoever it was for. */
+/**
+ * Ends this browser's push subscription, so nothing more reaches it, whoever it was for, and clears what is on the screen.
+ * Done by the browser itself: Firebase's deleteToken needs the network first. getToken notices and makes a new token.
+ */
 async function dropToken() {
-  if (usingEmulators || !("serviceWorker" in navigator) || !(await navigator.serviceWorker.getRegistration("/"))) return;
-  const { deleteToken, getMessaging, isSupported } = await import("firebase/messaging");
-  if (await isSupported()) await deleteToken(getMessaging(app));
+  const reg = await navigator.serviceWorker?.getRegistration("/");
+  if (!reg) return;
+  (await reg.getNotifications().catch(() => [])).forEach((n) => n.close());
+  await (await reg.pushManager?.getSubscription())?.unsubscribe();
 }
 
 /** Registers this browser, or falls back to showing notifications from the open tab. */
@@ -100,16 +109,26 @@ async function register(uid: string) {
     if (stillMe()) set({ via: "tab", busy: false, problem: "This browser could not connect to its notification service. A private window, a strict tracking setting or a missing web push key can cause this." });
     return;
   }
+  if (!stillMe()) return;
   try {
     const saved = savedFor(uid);
-    if (saved.token === token) {
+    const again = saved.token === token;
+    const listed = again && Date.now() - (saved.at ?? 0) < DAY && await getDoc(deviceRef(uid, deviceId())).then((d) => d.exists(), () => true);
+    if (!listed) {
+      const send = (again: boolean) => callApi<{ result: "saved" | "removed" | "expired" }>("/api/push/register", { deviceId: deviceId(), token, label: browserLabel(), again });
+      const { result } = await send(again);
       // Removed from the list on another device: stay off until this person turns it on here.
-      const known = await getDoc(deviceRef(uid, deviceId())).catch(() => null);
-      if (known && !known.exists()) { save(uid, { off: true }); set({ on: false, via: null, problem: null, busy: false }); return; }
-    }
-    if (saved.token !== token || Date.now() - (saved.at ?? 0) > DAY) {
-      await callApi("/api/push/register", { deviceId: deviceId(), token, label: browserLabel() });
-      if (!stillMe()) return;
+      if (result === "removed") { save(uid, { off: true }); set({ on: false, via: null, problem: null, busy: false }); return; }
+      if (result === "expired") {
+        await dropToken();
+        token = await newToken();
+        await send(false);
+      }
+      if (!stillMe()) {
+        // Signed out in the meantime. Whoever is next here takes the token over, or ends it.
+        if (auth.currentUser) save(uid, { token }); else await dropToken();
+        return;
+      }
       save(uid, { token, at: Date.now() });
     }
     set({ via: usingEmulators ? "tab" : "push", problem: usingEmulators ? "The local test setup never sends real push messages." : null, busy: false });
@@ -152,11 +171,15 @@ export async function turnOffPush(uid: string) {
 /** Before signing out. The next person here must not get these notifications. Never holds up signing out for long. */
 export async function releasePush() {
   const uid = auth.currentUser?.uid;
-  if (!uid || !savedFor(uid).token) return;
+  if (!uid || (!savedFor(uid).token && !state.on)) return;
+  // A registration that is still on its way must not arrive after this.
+  if (connecting) await within(3000, connecting.done).catch(() => {});
   write(mineKey(uid), null);
   await Promise.allSettled([within(3000, deleteDoc(deviceRef(uid, deviceId()))), within(3000, dropToken())]);
-  set({ on: false, via: null, problem: null });
+  set({ on: false, via: null, problem: null, busy: false });
 }
+/** Turned on or off, or "Not now", in another tab. */
+export const isPushChoice = (e: StorageEvent, uid: string) => !!e.newValue && (e.key === LATER || e.key === mineKey(uid));
 export function askLater() {
   write(LATER, String(Date.now()));
   set({ later: true });

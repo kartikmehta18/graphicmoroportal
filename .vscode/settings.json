@@ -1,0 +1,9 @@
+{
+  // Editor extensions that scan generated files lock them on Windows, and then `npm run dev`
+  // fails on every page with "An unexpected Turbopack error" (Access is denied).
+  "files.exclude": { "**/.next": true, "**/.next-*": true, "**/.test-db": true },
+  "files.watcherExclude": { "**/.next/**": true, "**/.next-*/**": true, "**/.test-db/**": true, "**/node_modules/**": true },
+  "search.exclude": { "**/.next": true, "**/.next-*": true, "**/.test-db": true },
+  "autoimport.filesToScan": "{app,components,features,lib,tests}/**/*.{ts,tsx}",
+  "java.import.exclusions": ["**"]
+}

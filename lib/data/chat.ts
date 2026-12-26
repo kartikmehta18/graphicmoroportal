@@ -61,7 +61,8 @@ export async function sendReply(wid: string, channel: Channel, parent: Message, 
   b.update(doc(messagesCol(wid, channel.id), parent.id), { replyCount: increment(1), lastReplyAt: now() });
   await b.commit();
   pushChat(wid, channel, parent.id, r.id);
-  if (!mentions.includes(parent.authorId)) {
+  // Someone who left a private channel must not get what is written there, also when it answers them.
+  if (!mentions.includes(parent.authorId) && (!channel.private || channel.memberIds.includes(parent.authorId))) {
     void notify(wid, { recipientIds: [parent.authorId], kind: "chat", title: `${u.displayName ?? "A teammate"} replied to you`, body: text, href: `chat/${channel.id}?thread=${parent.id}` });
   }
   await pingMentions(wid, channel, text, mentions, parent.id);

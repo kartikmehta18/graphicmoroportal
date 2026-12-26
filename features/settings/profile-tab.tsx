@@ -43,7 +43,7 @@ export function ProfileTab() {
       <Section title="Your profile" intro={`How teammates see you in ${workspace.name}.`}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (name.trim() && dirty) void save(); }}>
           <div className="flex items-center gap-3"><Avatar person={me} size="lg" /><p className="min-w-0 text-[13px] text-ink-3">Signed in as <span className="break-all text-ink-2">{me.email}</span>. Your photo comes from your Google account.</p></div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Name" error={name.trim() ? null : "Enter a name."}>{(p) => <Input {...p} value={name} maxLength={60} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />}</Field>
             <Field label="Job title">{(p) => <Input {...p} value={title} maxLength={60} placeholder="Designer" onChange={(e) => setDraft({ ...draft, title: e.target.value })} />}</Field>
           </div>

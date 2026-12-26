@@ -46,7 +46,7 @@ const KEYS: [string, [string, string][]][] = [
 export function HelpDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Keyboard shortcuts" width="max-w-2xl" onClose={onClose}>
-      <div className="grid max-h-[65vh] gap-x-8 gap-y-5 overflow-y-auto sm:grid-cols-2">
+      <div className="grid grid-cols-1 max-h-[65vh] gap-x-8 gap-y-5 overflow-y-auto sm:grid-cols-2">
         {KEYS.map(([title, rows]) => (
           <section key={title}>
             <h3 className="mb-1 text-sm font-semibold">{title}</h3>

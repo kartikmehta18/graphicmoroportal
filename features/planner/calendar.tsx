@@ -87,7 +87,7 @@ export function WeekView({ posts, anchor, now, onCreate }: CalendarProps) {
   const days = eachDayOfInterval({ start, end: endOfWeek(start, WEEK) }).map(toDay);
   const byDay = groupByDay(posts);
   return (
-    <div className="grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-7">
+    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-7">
       {days.map((d) => {
         const label = format(fromDay(d), "EEEE d MMMM");
         const items = byDay.get(d) ?? [];

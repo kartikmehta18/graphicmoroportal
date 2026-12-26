@@ -12,7 +12,7 @@ import { ids, NOBODY, num, SHOWS, str, TYPES, usesDays, VIEWER, WIDGETS, type Co
 export function AddWidgetDialog({ onPick, onClose }: { onPick: (t: WidgetType) => void; onClose: () => void }) {
   return (
     <Dialog title="Add a widget" width="max-w-2xl" onClose={onClose}>
-      <ul className="grid gap-1 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
         {TYPES.map((t, i) => {
           const { icon: Icon, label, about } = WIDGETS[t];
           return (
@@ -43,7 +43,7 @@ export function WidgetSettings({ widget, isNew, onSave, onClose }: { widget: Wid
     <Dialog title={isNew ? `Add ${WIDGETS[type].label.toLowerCase()}` : "Widget settings"} width="max-w-lg" onClose={onClose}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSave(title.trim() || WIDGETS[type].label, config); }}>
         <Field label="Title">{(p) => <Input {...p} data-autofocus maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {filters && <Pick label="Which tasks" value={str(config, "show")} onChange={(show) => set({ show })}>{SHOWS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</Pick>}
           {filters && usesDays(str(config, "show")) && <Days config={config} set={set} label="How many days" options={[3, 7, 14, 30, 90]} />}
           {PLACED.includes(type) && <Place config={config} set={set} withList={filters} />}

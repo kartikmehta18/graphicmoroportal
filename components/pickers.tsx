@@ -26,7 +26,7 @@ export function StatusDot({ status, className }: { status: Pick<Status, "color" 
 export function StatusPicker({ value, statuses, onChange, compact }: { value: Status; statuses: Status[]; onChange: (s: Status) => void; compact?: boolean }) {
   return (
     <Menu label="Status" trigger={(p) => (
-      <button type="button" {...p} aria-label={`Status: ${value.name}`} title={value.name} className={cn(CHIP, compact && "w-7 justify-center px-0")}>
+      <button type="button" {...p} aria-label={`Status: ${value.name}`} title={value.name} className={cn(CHIP, compact && "w-7 shrink-0 justify-center px-0")}>
         <StatusDot status={value} />{!compact && <span className="truncate">{value.name}</span>}
       </button>
     )}>

@@ -22,7 +22,7 @@ export const TOOLS: { id: Tool; key: string; label: string; icon: LucideIcon }[]
 
 export function Toolbar({ tool, onTool, onTask, onNewTask }: { tool: Tool; onTool: (t: Tool, byKeyboard: boolean) => void; onTask: (id: string) => void; onNewTask: () => void }) {
   return (
-    <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" className={cn(BAR, "bottom-3 left-1/2 max-w-[calc(100%-1rem)] -translate-x-1/2 gap-0.5 overflow-x-auto sm:top-1/2 sm:bottom-auto sm:left-3 sm:max-w-none sm:translate-x-0 sm:-translate-y-1/2 sm:flex-col sm:overflow-visible")}>
+    <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" className={cn(BAR, "bottom-3 left-1/2 max-w-[calc(100%-1rem)] -translate-x-1/2 gap-0.5 overflow-x-auto roomy:top-1/2 roomy:bottom-auto roomy:left-3 roomy:max-w-none roomy:translate-x-0 roomy:-translate-y-1/2 roomy:flex-col roomy:overflow-visible")}>
       {TOOLS.map(({ id, key, label, icon }) => (
         <IconButton key={id} icon={icon} label={`${label} (${key})`} aria-pressed={tool === id} active={tool === id} className={cn("size-9", tool === id && "bg-sun! text-[#2b1b00]!")} onClick={(e) => onTool(id, e.detail === 0)} />
       ))}
@@ -51,7 +51,7 @@ function TaskSearch({ onPick, onNew }: { onPick: (id: string) => void; onNew: ()
 
 export function ZoomBar({ zoom, onZoom, onFit, onUndo, onRedo, canUndo, canRedo }: { zoom: number; onZoom: (to: number) => void; onFit: () => void; onUndo: () => void; onRedo: () => void; canUndo: boolean; canRedo: boolean }) {
   return (
-    <div role="toolbar" aria-label="Zoom and history" className={cn(BAR, "right-3 bottom-17 items-center sm:bottom-3")}>
+    <div role="toolbar" aria-label="Zoom and history" className={cn(BAR, "right-3 bottom-17 items-center roomy:bottom-3")}>
       <IconButton icon={Undo2} label="Undo (Ctrl+Z)" disabled={!canUndo} onClick={onUndo} />
       <IconButton icon={Redo2} label="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={onRedo} />
       <span className="mx-1 h-5 w-px bg-line" aria-hidden />

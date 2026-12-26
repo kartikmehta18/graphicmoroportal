@@ -69,7 +69,7 @@ export const inviteEmail = (d: { workspace: string; inviter: string; inviterEmai
   });
 };
 
-const PREFS = (workspace: string) => `Sent by ${APP_NAME} for ${oneLine(workspace, 80)}. Choose which emails you get under Settings, My profile.`;
+const PREFS = (workspace: string) => `Sent by ${APP_NAME} for ${oneLine(workspace, 80)}. Choose which emails you get under Settings, Notifications.`;
 export const notificationEmail = (kind: "assigned" | "mention", d: { workspace: string; actor: string; title: string; body: string; url: string }) => {
   const title = oneLine(d.title, 200);
   return render({

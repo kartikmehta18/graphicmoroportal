@@ -125,7 +125,7 @@ function Tray({ tasks, day }: { tasks: Task[]; day: Day }) {
   return (
     <section ref={setNodeRef} aria-label="No date" className={cn("rounded-lg bg-sunken p-2.5 xl:w-56 xl:shrink-0", isOver && "ring-2 ring-brand/40")}>
       <h2 className="mb-1.5 text-[13px] font-semibold">No date <span className="font-normal text-ink-3 tabular-nums">{tasks.length}</span></h2>
-      {tasks.length ? <div className="grid gap-1 sm:grid-cols-3 xl:max-h-[70vh] xl:grid-cols-1 xl:overflow-y-auto">{tasks.map((t) => <Chip key={t.id} task={t} day={day} />)}</div>
+      {tasks.length ? <div className="grid grid-cols-1 gap-1 sm:grid-cols-3 xl:max-h-[70vh] xl:grid-cols-1 xl:overflow-y-auto">{tasks.map((t) => <Chip key={t.id} task={t} day={day} />)}</div>
         : <p className="text-[13px] text-ink-3">Every open task has a due date. Drag one here to remove its date.</p>}
     </section>
   );

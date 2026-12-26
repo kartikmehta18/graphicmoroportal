@@ -69,7 +69,11 @@ export function MentionInput({ placeholder, onSubmit, initialText = "", submitOn
     setBusy(true);
     try {
       if ((await onSubmit(out.trim(), [...mentions])) !== false) setText("");
-    } catch { /* the caller reports it; the text stays */ } finally { setBusy(false); box.current?.focus(); }
+    } catch { /* the caller reports it; the text stays */ } finally {
+      setBusy(false);
+      const at = document.activeElement; // unless they went on to something else while it was sending
+      if (!at || at === document.body || box.current?.parentElement?.contains(at)) box.current?.focus();
+    }
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;

@@ -37,7 +37,7 @@ export function DueCell({ task, overdue, onChange }: { task: Task; overdue: bool
 export function DoneBox({ done, title, onToggle }: { done: boolean; title: string; onToggle: () => void }) {
   return (
     <button type="button" role="checkbox" aria-checked={done} aria-label={`Complete ${title}`} onClick={onToggle}
-      className={cn("group/box flex size-5 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors", done ? "border-brand bg-brand text-on-brand" : "border-line-strong hover:border-brand")}>
+      className={cn("group/box tap flex size-5 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors", done ? "border-brand bg-brand text-on-brand" : "border-line-strong hover:border-brand")}>
       <Check className={cn("size-3.5", !done && "text-brand opacity-0 group-hover/box:opacity-100")} aria-hidden />
     </button>
   );

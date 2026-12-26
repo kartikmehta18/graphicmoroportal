@@ -51,8 +51,8 @@ export function FilterBar({ filters: f, onChange, tags, group, onGroup, fields, 
         <Search className="size-3.5 shrink-0 text-ink-3" aria-hidden />
         <input value={f.text} onChange={(e) => set({ text: e.target.value })} aria-label="Filter by title or tag" placeholder="Filter by title or tag" className="w-full min-w-0 bg-transparent text-[13px] outline-none" />
       </label>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(CHIP, "sm:hidden", count ? ON : OFF)}><SlidersHorizontal className="size-3.5" aria-hidden />Filters{count ? ` (${count})` : ""}</button>
-      <div className={cn("flex-wrap items-center gap-1.5 sm:contents", open ? "flex" : "hidden")}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(CHIP, "roomy:hidden", count ? ON : OFF)}><SlidersHorizontal className="size-3.5" aria-hidden />Filters{count ? ` (${count})` : ""}</button>
+      <div className={cn("flex-wrap items-center gap-1.5 roomy:contents", open ? "flex" : "hidden")}>
         <Pick icon={UserRound} name="Assignee" multi value={f.who} onChange={(who) => set({ who })} options={[...people.map((m) => ({ id: m.id, label: m.id === uid ? `${m.name} (me)` : m.name, before: <Avatar person={m} size="xs" /> })), { id: NONE, label: "Unassigned" }]} />
         <Pick icon={Flag} name="Priority" multi value={f.priority} onChange={(priority) => set({ priority })} options={[...PRIORITIES.map((p) => ({ id: p.id, label: p.label, before: <Flag className="size-3.5" style={{ color: p.color, fill: p.color }} aria-hidden /> })), { id: NONE, label: "No priority" }]} />
         <Pick icon={Tag} name="Tag" multi value={f.tags} onChange={(v) => set({ tags: v })} options={[...new Set([...tags, ...f.tags])].map((t) => ({ id: t, label: t }))} />

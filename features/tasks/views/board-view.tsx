@@ -27,7 +27,7 @@ function CardBody({ task, subs, listName, day, shown, grip }: { task: Task; subs
     <div className="group/card rounded-lg border border-line bg-surface p-2.5 hover:border-line-strong">
       {listName && <p className="truncate pr-6 text-xs text-ink-3">{listName}</p>}
       <div className="flex items-start gap-1">
-        <button type="button" onClick={() => openTask(task.id)} className={cn("min-w-0 flex-1 rounded text-left text-sm leading-snug wrap-anywhere hover:underline", done && "text-ink-3 line-through")}>{task.title}</button>
+        <button type="button" onClick={() => openTask(task.id)} className={cn("min-w-0 flex-1 rounded text-left text-sm leading-snug wrap-anywhere hover:underline pointer-coarse:py-1", done && "text-ink-3 line-through")}>{task.title}</button>
         {grip}
       </div>
       {(task.tags.length > 0 || task.commentCount > 0 || task.checklist.length > 0 || subs.length > 0) && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><Tags tags={task.tags} max={3} /><Counts task={task} subs={subs} /></div>}

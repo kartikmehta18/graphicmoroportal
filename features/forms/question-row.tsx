@@ -38,7 +38,7 @@ function Editor({ q, all, error, onChange }: { q: FormQuestion; all: FormQuestio
   return (
     <div className="space-y-4 px-4 pt-1 pb-5 sm:pl-9">
       <Field label="Question" error={error && !q.label.trim() ? error : null}>{(p) => <Input {...p} autoFocus={!q.label} maxLength={LIMITS.label} value={q.label} onChange={(e) => onChange({ label: e.target.value })} />}</Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Kind of answer">{(p) => <Select {...p} value={q.type} onChange={(e) => onChange({ type: e.target.value as QuestionType })}>{TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</Select>}</Field>
         <Field label="Where the answer goes" hint={fits.length < 2 ? "This kind of answer always goes into the description." : undefined}>
           {(p) => <Select {...p} value={q.mapTo} disabled={fits.length < 2} onChange={(e) => onChange({ mapTo: e.target.value as MapTo })}>

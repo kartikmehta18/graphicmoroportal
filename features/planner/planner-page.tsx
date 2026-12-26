@@ -112,12 +112,12 @@ export function PlannerPage() {
             {filtering && !posts.length && <p className="text-sm text-ink-2">No post matches these filters. <button type="button" className="font-semibold text-brand-ink underline underline-offset-2" onClick={() => setFilter(NO_FILTER)}>Clear them</button></p>}
             <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setDragId(String(e.active.id))} onDragCancel={() => setDragId(null)} onDragEnd={onDragEnd}>
               {calendar && (
-                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_13rem]">
+                <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_13rem]">
                   {view === "month" ? <MonthView posts={posts} anchor={anchor} now={now} onCreate={createOn} /> : <WeekView posts={posts} anchor={anchor} now={now} onCreate={createOn} />}
                   <section aria-label="Posts without a date">
                     <h2 className="text-[13px] font-semibold">No date yet</h2>
                     <p className="mb-2 text-xs text-ink-3">{undated.length ? "Drag one onto a day, or open it to set a date." : "Ideas and drafts without a date wait here."}</p>
-                    <div className="grid gap-1.5 sm:grid-cols-3 xl:grid-cols-1">{undated.map((p) => <PostChip key={p.id} post={p} now={now} roomy />)}</div>
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 xl:grid-cols-1">{undated.map((p) => <PostChip key={p.id} post={p} now={now} roomy />)}</div>
                   </section>
                 </div>
               )}

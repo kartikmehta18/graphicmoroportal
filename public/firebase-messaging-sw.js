@@ -24,27 +24,37 @@ const ask = (client, message, ms) => new Promise((resolve) => {
 });
 /** The page says where it is: some browsers only tell the worker which address a tab was opened with. */
 async function isReading(client, url) {
-  if (client.visibilityState !== "visible" || !inApp(client)) return false;
+  if (client.visibilityState !== "visible") return false;
   const at = await ask(client, { type: "gm-where" }, 500);
   return !!at?.focused && at.path === url;
 }
 
-async function show(data) {
+/** Safari takes the permission away when a push shows nothing, even while the page is open. */
+const mustShow = /AppleWebKit/.test(self.navigator.userAgent) && !/Chrom(e|ium)\//.test(self.navigator.userAgent);
+const QUIET = 10_000;
+
+async function show(data, pushed) {
   const url = safeUrl(data?.url);
   const tag = text(data?.tag, 200);
-  const tabs = await windows();
+  const tabs = pushed && mustShow ? [] : await windows();
   if ((await Promise.all(tabs.map((c) => isReading(c, url)))).includes(true)) return;
+  // One line per chat. Several messages in a row replace each other and only make a sound once.
+  // Any other event is only ever shown once.
+  const chat = tag.startsWith("chat-");
+  const last = chat ? (await self.registration.getNotifications({ tag }))[0]?.data?.rang : 0;
+  const ring = chat && !(Date.now() - last < QUIET);
   await self.registration.showNotification(text(data?.title, 200) || "GM Updates", {
-    body: text(data?.body, 500), icon: "/icon-192.png", data: { url },
-    // One line per chat, with a new sound for each message. Any other event is only ever shown once.
-    ...(tag ? { tag, renotify: tag.startsWith("chat-") } : {}),
+    body: text(data?.body, 500), icon: "/icon-192.png", data: { url, rang: chat && !ring ? last : Date.now() },
+    ...(tag ? { tag, renotify: ring } : {}),
   });
 }
 
 async function open(url) {
-  const tabs = (await windows()).filter(inApp);
+  const all = await windows();
+  // Asked first, because the address of a tab can be the one it was opened with, such as the sign-in page.
+  const there = await Promise.all(all.map((c) => ask(c, { type: "gm-where" }, 400)));
   const rank = (c) => (c.focused ? 0 : c.visibilityState === "visible" ? 1 : 2);
-  const tab = tabs.sort((a, b) => rank(a) - rank(b))[0];
+  const tab = all.filter((c, i) => there[i] || inApp(c)).sort((a, b) => rank(a) - rank(b))[0];
   if (!tab) return self.clients.openWindow(url);
   const front = await tab.focus().catch(() => tab);
   // The page goes there itself, so half-written text in it is not lost to a reload.
@@ -57,7 +67,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data?.json()?.data ?? {}; } catch { /* still show something: browsers require it for every push */ }
-  e.waitUntil(show(data));
+  e.waitUntil(show(data, true));
 });
 self.addEventListener("message", (e) => {
   // From an open tab, when this browser cannot receive pushes.

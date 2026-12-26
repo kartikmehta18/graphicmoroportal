@@ -48,7 +48,7 @@ export function Fields({ task, onStatus }: { task: Task; onStatus: (t: Task, s: 
   const backwards = !!task.startDate && !!task.dueDate && task.startDate > task.dueDate;
   const only = task.assigneeIds.length === 1 ? person(task.assigneeIds[0]) : null;
   return (
-    <div className="grid gap-x-6 pb-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-6 pb-3 sm:grid-cols-2">
       <Row label="Status"><StatusPicker value={statusOf(task)} statuses={statusesOf(task.spaceId)} onChange={(s) => onStatus(task, s)} /></Row>
       <Row label="Assignees">
         <PeoplePicker value={task.assigneeIds} onToggle={(id, name) => void attempt(toggleAssignee(wid, task, id, name))}>

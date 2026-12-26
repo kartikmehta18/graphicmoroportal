@@ -119,7 +119,7 @@ export function ReportsPage() {
               <Figure label={`Time tracked in ${span}`} value={minutesLabel(total)} note={tracked.length ? `By ${count(tracked.length, "person", "people")}` : "No one has logged time"} action="Open timesheet" onSelect={() => router.push(href("time?tab=team"))} />
             </dl>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <ChartCard title="Open work by status" note="Where unfinished tasks are right now." empty={!open.length && "No open tasks. Everything is finished."}
                 table={{ head: ["Status", "Open tasks", "Share"], rows: statuses.map((s) => [s.status.name, s.tasks.length, `${Math.round((s.tasks.length / Math.max(1, open.length)) * 100)}%`]) }}>
                 <Bars rows={statuses.map((s) => ({ id: s.status.name, label: s.status.name, before: <StatusDot status={s.status} />, value: s.tasks.length, text: String(s.tasks.length), detail: share(s.tasks.length), onSelect: () => show(`${s.status.name}: open tasks`, s.tasks) }))} />

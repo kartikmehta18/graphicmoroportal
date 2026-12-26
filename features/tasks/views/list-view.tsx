@@ -41,10 +41,10 @@ function RowBody({ task, subs, listName, day, shown, expanded, onExpand, selecte
         <span className="flex w-5 shrink-0 justify-center">{handle}</span>
         <span className="flex w-5 shrink-0 justify-center">{onSelect && <input type="checkbox" checked={!!selected} onChange={onSelect} aria-label={`Select ${task.title}`} className={cn("size-3.5 accent-(--brand)", !anySelected && quiet)} />}</span>
         <span className="flex w-5 shrink-0 justify-center">
-          {onExpand && <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} subtasks of ${task.title}`} title={subs?.length ? "Subtasks" : "Add subtasks"} onClick={onExpand} className={cn("rounded p-0.5 text-ink-3 hover:bg-sunken hover:text-ink", !subs?.length && !expanded && quiet)}>{expanded ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}</button>}
+          {onExpand && <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} subtasks of ${task.title}`} title={subs?.length ? "Subtasks" : "Add subtasks"} onClick={onExpand} className={cn("tap rounded p-0.5 text-ink-3 hover:bg-sunken hover:text-ink", !subs?.length && !expanded && quiet)}>{expanded ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}</button>}
         </span>
         <StatusPicker compact value={statusOf(task)} statuses={statusesOf(task.spaceId)} onChange={(s) => act.status(task, s)} />
-        <button type="button" onClick={() => openTask(task.id)} className={cn("min-w-0 truncate rounded text-left text-sm hover:underline", done && "text-ink-3 line-through")}>{task.title}</button>
+        <button type="button" onClick={() => openTask(task.id)} className={cn("min-w-0 truncate rounded text-left text-sm hover:underline pointer-coarse:py-1.5", done && "text-ink-3 line-through")}>{task.title}</button>
         <span className="ml-1.5 flex min-w-0 shrink-0 items-center gap-2"><span className="hidden md:inline-flex"><Tags tags={task.tags} /></span><Counts task={task} subs={subs} /></span>
         {listName && <span className="ml-auto hidden max-w-36 truncate pl-2 text-xs text-ink-3 lg:inline">{listName}</span>}
       </div>
@@ -59,7 +59,7 @@ function RowBody({ task, subs, listName, day, shown, expanded, onExpand, selecte
 }
 
 const Grip = ({ title, bind, attributes, listeners }: { title: string; bind?: (el: HTMLElement | null) => void; attributes?: DraggableAttributes; listeners?: DraggableSyntheticListeners }) => (
-  <button type="button" ref={bind} {...attributes} {...listeners} aria-label={`Move ${title}`} className="cursor-grab touch-manipulation rounded p-0.5 text-ink-3 opacity-0 group-hover/row:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100"><GripVertical className="size-4" aria-hidden /></button>
+  <button type="button" ref={bind} {...attributes} {...listeners} aria-label={`Move ${title}`} className="tap cursor-grab touch-manipulation rounded p-0.5 text-ink-3 opacity-0 group-hover/row:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100"><GripVertical className="size-4" aria-hidden /></button>
 );
 
 function SortableRow({ id, group, children, ...row }: RowProps & { id: string; group: string; children?: ReactNode }) {

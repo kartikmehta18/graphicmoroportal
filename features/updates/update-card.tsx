@@ -19,7 +19,7 @@ import { hasBlocker, shortDay } from "./helpers";
 function Section({ name, text }: { name: string; text: string }) {
   if (!text.trim()) return null;
   return (
-    <section className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
+    <section className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
       <h4 className="text-[13px] font-medium text-ink-3 sm:pt-px">{name}</h4>
       <Markdown text={text} />
     </section>

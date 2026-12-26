@@ -85,7 +85,7 @@ export function UpdateForm({ day, isToday, saved, previous }: { day: Day; isToda
           </div>
         </div>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Field label="Done">{(p) => <Textarea {...p} rows={5} maxLength={5000} value={v.done} onChange={(e) => change({ done: e.target.value })} placeholder="What did you finish?" />}</Field>
           <Suggestions title={previous ? `Completed since ${shortDay(previous.day)}` : "Completed in the last week"} tasks={finished} onAdd={add("done")} />

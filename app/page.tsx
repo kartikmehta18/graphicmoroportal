@@ -25,7 +25,7 @@ export default function Home() {
           <div className="mt-8"><EnterButton /></div>
         </section>
         <section aria-label="What is inside" className="mx-auto max-w-5xl px-5 pb-20">
-          <dl className="grid gap-3 rounded-[28px] bg-rail p-3 sm:grid-cols-2 sm:gap-4 sm:p-4">
+          <dl className="grid grid-cols-1 gap-3 rounded-[28px] bg-rail p-3 sm:grid-cols-2 sm:gap-4 sm:p-4">
             {PARTS.map(({ icon: Icon, title, text }) => (
               <div key={title} className="rounded-2xl bg-surface p-6 shadow-card sm:p-8">
                 <Icon className="size-7 fill-sun text-[#1e1e1e] dark:text-[#facc15] dark:fill-[#facc15]/25" strokeWidth={2} aria-hidden />

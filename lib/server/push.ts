@@ -23,24 +23,32 @@ const tokenKey = (token: string) => createHash("sha256").update(token).digest("h
 
 /* ---------- Devices ---------- */
 
-/** Saves this browser for this person, and takes it away from anyone who used the same browser before. */
-export async function registerDevice(db: Firestore, uid: string, d: { deviceId: string; token: string; label: string }, now = Date.now()) {
+/**
+ * Saves this browser for this person, and takes it away from anyone who used the same browser before.
+ * `again` means it registered this token earlier. When it is no longer listed, the person "removed" it on purpose,
+ * or the token has "expired" (Firebase reported it dead, or someone else had this browser) and it needs a new one.
+ */
+export async function registerDevice(db: Firestore, uid: string, d: { deviceId: string; token: string; label: string; again?: boolean }, now = Date.now()): Promise<"saved" | "removed" | "expired"> {
   const devices = db.collection(`users/${uid}/devices`);
   const ref = devices.doc(d.deviceId);
   // Knows who holds a token. No browser can read it, and it saves an index over everybody's devices.
   const holderRef = db.doc(`pushTokens/${tokenKey(d.token)}`);
-  await db.runTransaction(async (tx) => {
+  const result = await db.runTransaction(async (tx) => {
     const [mine, holder] = await tx.getAll(ref, holderRef);
     const before = holder.data() as { uid: string; deviceId: string } | undefined;
+    if (d.again && !mine.exists) return before?.uid === uid && before.deviceId === d.deviceId ? "removed" : "expired";
     const old = before && (before.uid !== uid || before.deviceId !== d.deviceId) ? db.doc(`users/${before.uid}/devices/${before.deviceId}`) : null;
     if (old && (await tx.get(old)).data()?.token === d.token) tx.delete(old);
     const last = mine.data()?.token as string | undefined;
     if (last && last !== d.token) tx.delete(db.doc(`pushTokens/${tokenKey(last)}`));
     tx.set(ref, { token: d.token, label: d.label, createdAt: mine.data()?.createdAt ?? now, lastSeenAt: now });
     tx.set(holderRef, { uid, deviceId: d.deviceId });
+    return "saved";
   });
+  if (result !== "saved") return result;
   const extra = await devices.orderBy("lastSeenAt", "desc").offset(MAX_DEVICES).get();
   await Promise.all(extra.docs.map((x) => x.ref.delete()));
+  return result;
 }
 
 async function targetsOf(db: Firestore, uids: string[]): Promise<Target[]> {
@@ -70,11 +78,13 @@ async function deliver(db: Firestore, targets: Target[], msg: PushMessage, clien
     return targets.length;
   }
   const messaging = client ?? adminMessaging();
+  // A browser that was closed gets one waiting message per conversation, not all of them.
+  const topic: Record<string, string> = msg.tag.startsWith("chat-") ? { Topic: tokenKey(msg.tag).slice(0, 32) } : {};
   let sent = 0;
   let failure: SendError | undefined;
   for (let i = 0; i < targets.length; i += 500) {
     const part = targets.slice(i, i + 500);
-    const { responses } = await messaging.sendEachForMulticast({ tokens: part.map((t) => t.token), data: { ...msg }, webpush: { headers: { TTL: "86400", Urgency: "high" } } });
+    const { responses } = await messaging.sendEachForMulticast({ tokens: part.map((t) => t.token), data: { ...msg }, webpush: { headers: { TTL: "86400", Urgency: "high", ...topic } } });
     await Promise.all(responses.map(async (r, n) => {
       if (r.success) sent++;
       // Skipped when the same browser registered again in the meantime.
