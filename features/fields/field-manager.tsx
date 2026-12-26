@@ -19,7 +19,7 @@ import { OptionDot } from "./field-editor";
 import { hasOptions, TYPES, typeOf, useCanEditField, useFields } from "./model";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const GRIP = "cursor-grab touch-none rounded p-0.5 text-ink-3 hover:text-ink";
+const GRIP = "tap cursor-grab touch-none rounded p-0.5 text-ink-3 hover:text-ink";
 
 /** Fields of one space, or of the whole workspace when `spaceId` is null. Swaps to a form for adding and editing. */
 export function FieldManager({ spaceId }: { spaceId: string | null }) {

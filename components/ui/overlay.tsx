@@ -31,7 +31,7 @@ export function Popover({ trigger, children, align = "start", className, role = 
     anchor.current?.querySelector<HTMLElement>("button,[tabindex]")?.focus({ preventScroll: true });
   };
   return (
-    <span ref={anchor} className={cn("inline-flex min-w-0", wrapperClassName)}>
+    <span ref={anchor} className={cn("inline-flex max-w-full min-w-0", wrapperClassName)}>
       {trigger({ onClick: () => setOpen((o) => !o), "aria-expanded": open, "aria-haspopup": role })}
       {open && (
         <Floating anchor={anchor} align={align} onClose={close} onOutside={() => setOpen(false)} className={className} role={role} label={label}>

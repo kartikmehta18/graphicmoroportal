@@ -28,7 +28,7 @@ export function Links({ task }: { task: Task }) {
           return (
             <li key={l.id} className="-mx-1.5 flex min-h-8 items-center gap-2 rounded-lg px-1.5 text-sm hover:bg-sunken">
               <ExternalLink className="size-4 shrink-0 text-ink-3" aria-hidden />
-              {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-medium text-brand-ink hover:underline">{l.title}</a> : <span className="min-w-0 truncate">{l.title} (address not valid)</span>}
+              {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-medium text-brand-ink hover:underline pointer-coarse:py-1">{l.title}</a> : <span className="min-w-0 truncate">{l.title} (address not valid)</span>}
               {url && <span className="min-w-0 flex-1 truncate text-xs text-ink-3">{new URL(url).hostname}</span>}
               <IconButton icon={X} label={`Remove link ${l.title}`} className="ml-auto size-7" onClick={() => void save(task.links.filter((x) => x.id !== l.id), `removed the link ${quote(l.title)}`)} />
             </li>

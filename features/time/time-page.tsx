@@ -101,7 +101,7 @@ function EntryRow({ entry: e, now, tasks, actions, hideTask, showDay }: { entry:
   return (
     <li className="flex items-center gap-2 py-1.5">
       <div className="min-w-0 flex-1">
-        {!hideTask && (live ? <button type="button" className="block max-w-full truncate text-left text-sm font-medium hover:underline" onClick={() => openTask(e.taskId!)}>{name}</button> : <span className="block truncate text-sm font-medium text-ink-2">{name}</span>)}
+        {!hideTask && (live ? <button type="button" className="block max-w-full truncate text-left text-sm font-medium hover:underline pointer-coarse:py-1" onClick={() => openTask(e.taskId!)}>{name}</button> : <span className="block truncate text-sm font-medium text-ink-2">{name}</span>)}
         {(e.note || hideTask || showDay) && <span className="block truncate text-[13px] text-ink-3">{[showDay && dayLabel(e.day), e.note || (hideTask && "No note")].filter(Boolean).join(" · ")}</span>}
       </div>
       <span className="text-sm whitespace-nowrap tabular-nums">{running && <span className="mr-1.5 rounded bg-brand-soft px-1.5 py-0.5 text-xs font-medium text-brand-ink">Running</span>}{minutesLabel(spent(e, now))}</span>
@@ -184,7 +184,7 @@ function Team({ entries, days, now, ids, onPerson }: { entries: TimeEntry[]; day
           return (
             <tr key={id} className="border-b border-line last:border-0">
               <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-left font-medium">
-                <span className="flex items-center gap-2"><Avatar person={p} />{m ? <button type="button" className="truncate hover:underline" title="See entries" onClick={() => onPerson(id)}>{p.name}</button> : <span className="truncate">{p.name}</span>}</span>
+                <span className="flex items-center gap-2"><Avatar person={p} />{m ? <button type="button" className="truncate hover:underline pointer-coarse:py-1" title="See entries" onClick={() => onPerson(id)}>{p.name}</button> : <span className="truncate">{p.name}</span>}</span>
               </th>
               {days.map((d) => { const n = sum(entries.filter((e) => e.userId === id && e.day === d), now); return <td key={d} className={cn(NUM, !n && "text-ink-3")}>{n ? minutesLabel(n) : "–"}</td>; })}
               <td className={cn(NUM, "pr-3 font-medium", !m && "font-normal text-ink-3")}>{m ? minutesLabel(m) : "–"}</td>

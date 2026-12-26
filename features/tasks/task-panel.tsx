@@ -105,7 +105,7 @@ function Breadcrumb({ task }: { task: Task }) {
   const space = spaces.find((s) => s.id === task.spaceId);
   const folder = folders.find((f) => f.id === list?.folderId);
   const parent = tasks.find((t) => t.id === task.parentId);
-  const step = "min-w-0 truncate rounded hover:text-ink hover:underline";
+  const step = "min-w-0 truncate rounded pointer-coarse:py-1 hover:text-ink hover:underline";
   const crumbs = [
     space && <Link href={href(`s/${space.id}`)} className={step}>{space.name}</Link>,
     folder && <span className="min-w-0 truncate">{folder.name}</span>,

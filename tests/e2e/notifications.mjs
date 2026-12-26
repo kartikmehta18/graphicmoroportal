@@ -237,7 +237,7 @@ try {
 
   // The same browser, another person.
   await ben.getByRole("button", { name: /Account|Ben Ortiz/ }).last().click();
-  await ben.getByRole("menuitem", { name: "Sign out" }).click();
+  await ben.getByRole("menuitem", { name: "Log out" }).click();
   await ben.waitForURL(/\/login/);
   const left = await (await fetch(`${FS}/users/${benId}/devices`, { headers: owner })).json();
   check(!left.documents, "signing out removes the browser");
@@ -359,7 +359,7 @@ try {
   await ben.context().route("http://127.0.0.1:8080/**", (r) => r.abort());
   await ben.getByRole("button", { name: /Account|Ben Ortiz/ }).last().click();
   const began = Date.now();
-  await ben.getByRole("menuitem", { name: "Sign out" }).click();
+  await ben.getByRole("menuitem", { name: "Log out" }).click();
   await ben.waitForURL(/\/login/);
   check(await ben.evaluate(() => localStorage.getItem("unsubscribed") === "1" && !Object.keys(localStorage).some((k) => k.startsWith("gm-push/"))), "the push subscription ends even when the server can't be reached");
   step(`signing out ends push without the server too, in ${Date.now() - began} ms`);

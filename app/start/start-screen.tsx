@@ -6,6 +6,7 @@ import { collection, collectionGroup, query, where } from "firebase/firestore";
 import { ArrowRight } from "lucide-react";
 import { AuthFrame } from "@/components/shell/auth-frame";
 import { Button, ErrorNote, Field, Input, Spinner } from "@/components/ui/controls";
+import { Avatar } from "@/components/ui/avatar";
 import { signOut, useAuth } from "@/lib/auth-context";
 import { acceptInvite, createWorkspace, declineInvite } from "@/lib/data/workspaces";
 import { db } from "@/lib/firebase";
@@ -71,7 +72,7 @@ export function StartScreen() {
         </Field>
         <Button type="submit" variant="primary" busy={busy === "create"} disabled={!name.trim()}>Create workspace</Button>
       </form>
-      <p className="text-sm text-ink-3">Signed in as {email}. <button type="button" className="underline underline-offset-2" onClick={() => signOut()}>Use another account</button></p>
+      <div className="flex items-center gap-3 text-sm text-ink-3"><Avatar person={{ id: user!.uid, name: user!.displayName || email, photoURL: user!.photoURL }} size="md" /><p className="min-w-0">Signed in as {email}. <button type="button" className="tap underline underline-offset-2" onClick={() => signOut()}>Log out</button></p></div>
     </AuthFrame>
   );
 }

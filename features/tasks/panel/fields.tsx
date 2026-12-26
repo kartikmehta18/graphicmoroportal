@@ -105,7 +105,7 @@ function TagsField({ task }: { task: Task }) {
       {task.tags.map((t) => (
         <span key={t} className="inline-flex h-6 max-w-full items-center gap-0.5 rounded-md bg-brand-soft pr-0.5 pl-2 text-[13px] text-brand-ink">
           <span className="truncate">{t}</span>
-          <button type="button" aria-label={`Remove tag ${t}`} className="inline-flex size-5 shrink-0 items-center justify-center rounded hover:bg-surface" onClick={() => save(task.tags.filter((x) => x !== t), `removed the tag ${t}`)}><X className="size-3" aria-hidden /></button>
+          <button type="button" aria-label={`Remove tag ${t}`} className="tap inline-flex size-5 shrink-0 items-center justify-center rounded hover:bg-surface" onClick={() => save(task.tags.filter((x) => x !== t), `removed the tag ${t}`)}><X className="size-3" aria-hidden /></button>
         </span>
       ))}
       <Popover label="Add a tag" className="w-60" trigger={(p) => (

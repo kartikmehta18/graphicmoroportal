@@ -173,7 +173,7 @@ export function ReportsPage() {
         <Dialog title={detail.title} onClose={() => setDetail(null)}>
           <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto text-sm">
             {[...new Set(entries.filter((e) => e.userId === detail.person).map((e) => e.taskId))].map((id) => ({ id, minutes: sum(entries.filter((e) => e.userId === detail.person && e.taskId === id), now) })).sort((a, b) => b.minutes - a.minutes)
-              .map((r) => <li key={r.id ?? NOBODY} className="flex justify-between gap-3 py-2">{r.id && taskMap.has(r.id) ? <button type="button" className="truncate text-left hover:underline" onClick={() => { setDetail(null); openTask(r.id!); }}>{taskName(taskMap, r.id)}</button> : <span className="truncate text-ink-2">{taskName(taskMap, r.id)}</span>}<span className="shrink-0 tabular-nums">{minutesLabel(r.minutes)}</span></li>)}
+              .map((r) => <li key={r.id ?? NOBODY} className="flex justify-between gap-3 py-2">{r.id && taskMap.has(r.id) ? <button type="button" className="truncate text-left hover:underline pointer-coarse:py-1" onClick={() => { setDetail(null); openTask(r.id!); }}>{taskName(taskMap, r.id)}</button> : <span className="truncate text-ink-2">{taskName(taskMap, r.id)}</span>}<span className="shrink-0 tabular-nums">{minutesLabel(r.minutes)}</span></li>)}
           </ul>
         </Dialog>
       )}
@@ -188,7 +188,7 @@ function Figure({ label, value, note, action, danger, onSelect }: { label: strin
       <dd>
         <span className={cn("block text-2xl font-semibold", danger && "text-danger")}>{value}</span>
         <span className="block text-xs text-ink-3">{note}</span>
-        {onSelect && <button type="button" onClick={onSelect} className="mt-1 inline-flex items-center text-left text-[13px] font-medium text-brand-ink hover:underline">{action}<ChevronRight className="size-3.5" aria-hidden /></button>}
+        {onSelect && <button type="button" onClick={onSelect} className="tap mt-1 inline-flex items-center text-left text-[13px] font-medium text-brand-ink hover:underline">{action}<ChevronRight className="size-3.5" aria-hidden /></button>}
       </dd>
     </div>
   );

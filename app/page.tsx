@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { CalendarClock, CheckCircle2, MessagesSquare, Sunrise } from "lucide-react";
 import { LogoMark } from "@/components/ui/logo";
 import { APP_NAME } from "@/lib/constants";
+import { AccountNav } from "./account-nav";
 import { EnterButton } from "./enter-button";
 
 const PARTS = [
@@ -14,9 +14,9 @@ const PARTS = [
 export default function Home() {
   return (
     <div className="paper flex min-h-full flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
-        <span className="flex items-center gap-2 font-display text-lg font-semibold"><LogoMark />{APP_NAME}</span>
-        <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-medium text-ink-2 hover:bg-sunken">Sign in</Link>
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-5">
+        <span className="flex shrink-0 items-center gap-2.5 font-display text-lg font-semibold"><LogoMark />{APP_NAME}</span>
+        <AccountNav />
       </header>
       <main className="flex-1">
         <section className="mx-auto max-w-5xl px-5 pt-14 pb-16 sm:pt-20">

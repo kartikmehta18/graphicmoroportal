@@ -168,7 +168,7 @@ export function Sidebar() {
       <div className="flex items-center gap-1 p-2">
         <Menu label="Account" wrapperClassName="flex-1" trigger={(p) => <button type="button" {...p} className="flex w-full min-w-0 items-center gap-2 rounded-lg p-1.5 text-left text-[13px] hover:bg-rail-hover"><Avatar person={person(uid)} size="md" /><span className="truncate">{person(uid).name}</span></button>}>
           <MenuItem icon={Settings} onSelect={() => router.push(`${href("settings")}?tab=me`)}>My profile</MenuItem>
-          <MenuItem icon={LogOut} onSelect={() => { void signOut(); }}>Sign out</MenuItem>
+          <MenuItem icon={LogOut} onSelect={() => { void signOut(); }}>Log out</MenuItem>
         </Menu>
         <button type="button" onClick={toggle} aria-label={theme === "dark" ? "Use light theme" : "Use dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"} className={cn(TINY, "size-8")}>{theme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}</button>
       </div>

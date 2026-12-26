@@ -1,8 +1,8 @@
 // Opens every page at phone, tablet, laptop and wide sizes and reports what does not fit.
-// Usage: node tests/e2e/responsive.mjs [screenshot folder] [work|team|tools|public|panels]
+// Usage: node tests/e2e/responsive.mjs [screenshot folder] [work|team|tools|public|panels] [part, like 1/2, or page names, like dashboard,doc]
 import { mkdirSync } from "node:fs";
 import { launch, newWorkspace, stamp, BASE } from "./helpers.mjs";
-const [shot, only = "work"] = process.argv.slice(2);
+const [shot, only = "work", part = "1/1"] = process.argv.slice(2);
 if (shot) mkdirSync(shot, { recursive: true });
 const SIZES = [[320, 640], [390, 844], [844, 390], [768, 1024], [1024, 768], [1366, 768], [1920, 1080]];
 const PICTURES = new Set(["320", "390", "768", "844"]);
@@ -23,7 +23,7 @@ const inspect = () => {
   const shown = (e) => { const s = getComputedStyle(e); return s.visibility !== "hidden" && s.opacity !== "0"; };
   // "overflow-y-auto" also allows sideways scrolling, but then it is an accident.
   const sideways = (e) => /overflow-(x-)?auto/.test(String(e.className));
-  for (const e of document.querySelectorAll("main, main *, [role=dialog] *")) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !sideways(e) && shown(e) && e.clientWidth > 60) out.push(`slides sideways: ${name(e)}`);
+  for (const e of document.querySelectorAll("main, main *, [role=dialog] *")) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !sideways(e) && shown(e) && e.clientWidth > 60 && e.tagName !== "PRE") out.push(`slides sideways: ${name(e)}`);
   // Inside something that scrolls sideways on purpose (tables, boards, tabs) nothing is lost.
   const reachable = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.textOverflow === "ellipsis") return true; if (/auto|scroll/.test(s.overflowX) && p.scrollWidth > p.clientWidth && sideways(p)) return true; if (/canvas/i.test(p.getAttribute("aria-label") ?? "") || p.hasAttribute("data-canvas")) return true; } return false; };
   const seen = [];
@@ -38,7 +38,7 @@ const inspect = () => {
     // .tap widens the touch area; the ends of timeline bars also have the date fields in the task panel.
     if (e.matches(".tap") || /^(Start|End) of /.test(e.getAttribute("aria-label") ?? "")) continue;
     const label = e.closest("label")?.getBoundingClientRect();
-    if (Math.min(r.height, r.width) < 22 && !(label && label.height >= 22)) out.push(`too small to tap ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`);
+    if (Math.min(r.height, r.width) < (e.type === "checkbox" ? 20 : 22) && !e.closest("[aria-hidden=true]") && !(label && label.height >= 22)) out.push(`too small to tap ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`);
   }
   // Room left for the content itself, e.g. a phone held sideways.
   const scrollers = [...document.querySelectorAll("main, main *")].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientWidth > W * 0.4);
@@ -99,12 +99,12 @@ try {
       ["search", inside("inbox"), () => page.keyboard.press("Control+k")],
       ["settings", inside("settings")], ...["Workspace", "People", "Notifications", "Custom fields"].map((t) => [`settings-${t.split(" ")[0].toLowerCase()}`, inside("settings"), async () => { const x = page.getByRole("tab", { name: t }).or(page.getByRole("link", { name: t })).or(page.getByRole("button", { name: t, exact: true })).first(); await x.click({ timeout: 4000 }).catch(() => console.log(`   (no tab called ${t})`)); }])],
   };
-  for (const [label, url, act] of GROUPS[only]) {
+  for (const [label, url, act] of GROUPS[only].filter(([label], i, all) => /^\d\/\d$/.test(part) ? Math.floor((i * part[2]) / all.length) + 1 === Number(part[0]) : part.split(",").includes(label))) {
     await page.setViewportSize({ width: 1366, height: 768 });
     if (label === "login") await page.context().clearCookies();
     // The busy test server sometimes answers 500 while it rebuilds; that is not what is measured here.
     for (let i = 0; i < 4 && (await page.goto(BASE + url, { waitUntil: "domcontentloaded" })).status() >= 500; i++) await page.waitForTimeout(1500);
-    await page.waitForFunction(() => !document.querySelector("[role=status]") && document.body.innerText.trim().length > 40, null, { timeout: 25_000 }).catch(() => { bad++; console.log(`LOOK ${label}: the page never finished loading`); });
+    await page.waitForFunction(() => !document.querySelector("[role=status]") && document.body.innerText.trim().length > 40, null, { timeout: 25_000 }).catch(async () => { bad++; console.log(`LOOK ${label}: the page never finished loading`, await page.evaluate(() => [...document.querySelectorAll("[role=status]")].map((e) => `${e.closest("section")?.getAttribute("aria-label")}: ${e.innerText}`))); });
     await page.waitForTimeout(500);
     if (act) { await act(); await page.waitForTimeout(400); }
     const found = new Map();

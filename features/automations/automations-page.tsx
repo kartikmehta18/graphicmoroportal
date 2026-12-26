@@ -72,7 +72,7 @@ export function AutomationsPage() {
                       <li key={a.id} className="flex items-start gap-3 px-3 py-3 sm:px-4">
                         <span className="pt-0.5" title={edit ? undefined : "Only its creator or an admin can switch it"}><Switch checked={a.enabled} disabled={!edit} label={`${a.name} is ${a.enabled ? "on" : "off"}`} onChange={(enabled) => void attempt(updateAutomation(wid, a.id, { enabled }))} /></span>
                         <div className="min-w-0 flex-1">
-                          {edit ? <button type="button" onClick={() => setEditing({ id: a.id, draft: draftOf(a) })} className="rounded text-left text-sm font-semibold wrap-anywhere hover:underline">{a.name}</button> : <p className="text-sm font-semibold wrap-anywhere">{a.name}</p>}
+                          {edit ? <button type="button" onClick={() => setEditing({ id: a.id, draft: draftOf(a) })} className="tap rounded text-left text-sm font-semibold wrap-anywhere hover:underline">{a.name}</button> : <p className="text-sm font-semibold wrap-anywhere">{a.name}</p>}
                           <p className="mt-0.5 text-[13px] text-ink-2 wrap-anywhere">{describe(a, names)}</p>
                           <p className="mt-0.5 text-xs text-ink-3">{a.enabled ? "On" : "Off"}. Made by {person(a.createdBy).name}.</p>
                           {warnings.length > 0 && <ul className="mt-1.5 space-y-1">{warnings.map((w) => <li key={w} className="flex items-start gap-1.5 text-[13px] text-danger"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />{w}</li>)}</ul>}
