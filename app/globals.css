@@ -1,26 +1,192 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Graphic Moron house theme, requested by the owner to match their studio site. It replaces the evergreen/sage look.
+ * Light: a soft gray tray (rail) holds the sidebar and one white rounded panel; the active item is a white pill with a
+ * light shadow (shadow-card); black rounded buttons; #facc15 is the accent (icon fills, highlights, badges), never text on white.
+ * Dark: the same structure in neutral near-blacks, with yellow buttons. Every pairing below must stay at 4.5:1 or better.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --canvas: #fafafa;
+  --surface: #ffffff;
+  --sunken: #f2f2f2;
+  --ink: #1e1e1e;
+  --ink-2: #444444;
+  --ink-3: #666666;
+  --line: #e8e8e8;
+  --line-strong: #d2d2d2;
+  --brand: #111111;
+  --brand-hover: #333333;
+  --on-brand: #ffffff;
+  --brand-soft: #fdf3c4;
+  --brand-ink: #1e1e1e;
+  --sun: #facc15;
+  --sun-soft: #fef3c0;
+  --sun-ink: #6b4e00;
+  --danger: #c22a1f;
+  --danger-soft: #fde8e6;
+  --rail: #ececec;
+  --rail-2: #ffffff;
+  --rail-ink: #1e1e1e;
+  --rail-ink-2: #575757;
+  --rail-hover: rgb(0 0 0 / 0.05);
+  --toast: #1e1e1e;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.05);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.14);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #181818;
+  --surface: #232323;
+  --sunken: #101010;
+  --ink: #f4f4f4;
+  --ink-2: #c8c8c8;
+  --ink-3: #a3a3a3;
+  --line: #363636;
+  --line-strong: #4a4a4a;
+  --brand: #facc15;
+  --brand-hover: #fde047;
+  --on-brand: #1a1500;
+  --brand-soft: #3a310c;
+  --brand-ink: #fde047;
+  --sun: #facc15;
+  --sun-soft: #3a310c;
+  --sun-ink: #fde68a;
+  --danger: #f27a6e;
+  --danger-soft: #3d1a17;
+  --rail: #0c0c0c;
+  --rail-2: #262626;
+  --rail-ink: #f4f4f4;
+  --rail-ink-2: #ababab;
+  --rail-hover: rgb(255 255 255 / 0.07);
+  --toast: #333333;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-sun-ink: var(--sun-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-rail: var(--rail);
+  --color-rail-2: var(--rail-2);
+  --color-rail-ink: var(--rail-ink);
+  --color-rail-ink-2: var(--rail-ink-2);
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --color-rail-hover: var(--rail-hover);
+  --color-toast: var(--toast);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-body), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  ::selection {
+    background: var(--sun-soft);
+    color: var(--ink);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Rendered Markdown in chat, docs, comments and updates. */
+.prose-gm {
+  overflow-wrap: anywhere;
+}
+.prose-gm > * + * {
+  margin-top: 0.6em;
+}
+.prose-gm h1,
+.prose-gm h2,
+.prose-gm h3 {
+  font-family: var(--font-display);
+  font-weight: 650;
+  line-height: 1.25;
+  margin-top: 1.2em;
+}
+.prose-gm h1 { font-size: 1.6em; }
+.prose-gm h2 { font-size: 1.3em; }
+.prose-gm h3 { font-size: 1.1em; }
+.prose-gm ul { list-style: disc; padding-left: 1.4em; }
+.prose-gm ol { list-style: decimal; padding-left: 1.4em; }
+.prose-gm a { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 2px; }
+.prose-gm code { background: var(--sunken); border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.9em; font-family: ui-monospace, Consolas, monospace; }
+.prose-gm pre { background: var(--sunken); border-radius: 8px; padding: 0.8em 1em; overflow-x: auto; }
+.prose-gm pre code { background: none; padding: 0; }
+.prose-gm blockquote { border-left: 3px solid var(--line-strong); padding-left: 0.9em; color: var(--ink-2); }
+.prose-gm hr { border-color: var(--line); margin: 1.2em 0; }
+
+/* Fine crosshatch paper for the public pages. */
+.paper {
+  background-image:
+    repeating-linear-gradient(28deg, transparent 0 7px, color-mix(in srgb, var(--ink) 4%, transparent) 7px 8px),
+    repeating-linear-gradient(-28deg, transparent 0 7px, color-mix(in srgb, var(--ink) 4%, transparent) 7px 8px);
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-pop { animation: pop-in 120ms ease-out; }
+  .animate-slide { animation: slide-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

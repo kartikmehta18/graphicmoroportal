@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Lets tests build into their own folder while `npm run dev` keeps using .next.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  serverExternalPackages: ["firebase-admin"],
   experimental: {
     agentFeedback: true,
   },

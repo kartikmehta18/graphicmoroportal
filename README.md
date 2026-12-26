@@ -1,36 +1,154 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GM Updates
 
-## Getting Started
+A shared workspace for your team: tasks, daily updates, chat, docs, time tracking, reports and a planner for scheduled posts.
 
-First, run the development server:
+It is a Next.js app. Sign-in and data live in Firebase (project `gmupdates`), and emails go out through Resend.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Two limits to know about:
+
+- **Posts to Instagram, Facebook, LinkedIn and other outside platforms are not published automatically.** When such a post is due, its owner gets an email and an inbox notice with the text to copy. Only posts whose single platform is *Team channel* go out on their own.
+- **Emails, scheduled posts, digests and deleting a workspace need the server settings below.** Without them the rest of the app still works.
+
+## Try it on your computer
+
+You need [Node.js 22](https://nodejs.org) and [Java](https://adoptium.net), which the Firebase emulators use. A current version is best: newer Firebase tools no longer accept old ones.
+
+```
+npm install -g firebase-tools
+npm install
+npm run dev:local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3100> and sign in with any made-up name and address. Everything stays on your computer: no real accounts, no real data, no emails sent. The data is gone when you stop it.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## One-time setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Do these steps in order. After step 5 the app works with real accounts.
 
-## Learn More
+### 1. Turn on Google sign-in
 
-To learn more about Next.js, take a look at the following resources:
+1. Open the [Firebase console](https://console.firebase.google.com/project/gmupdates/authentication/providers), then **Authentication > Sign-in method > Google**. Turn it on and choose a support email.
+2. Under **Web SDK configuration**, paste the OAuth client ID and client secret you already have, and save. The secret belongs only there. Never put it in the code or in `.env.local`.
+3. Open the same OAuth client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials?project=gmupdates). Under **Authorized redirect URIs**, add exactly:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```
+   https://gmupdates.firebaseapp.com/__/auth/handler
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+If a client secret was ever shared in a chat, an email or a document, create a new one in the Google Cloud console, paste it in Firebase, and delete the old one.
 
-## Deploy on Vercel
+### 2. Allow your web address
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+In **Authentication > Settings > Authorized domains**, add the domain where the app will run, for example `updates.yourcompany.com`. Check that `localhost` is listed if you want to test with real accounts on your computer.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 3. Create the database
+
+In **Firestore Database**, choose **Create database**, pick the location closest to your team (it can't be changed later) and start in **production mode**.
+
+### 4. Publish the access rules and indexes
+
+The rules decide who can see what. The app does not work until they are published.
+
+```
+npx firebase-tools login
+npx firebase-tools deploy --only firestore
+```
+
+Run the second command again whenever `firestore.rules` or `firestore.indexes.json` changes. New indexes can take a few minutes to become ready.
+
+### 5. Create your settings file
+
+Copy `.env.example` to `.env.local`. That file holds secrets and is ignored by git: never commit it or send it to anyone.
+
+Run `npm run dev` and open <http://localhost:3000>. This uses the real Firebase project. Sign in, create your workspace, and continue below for emails and scheduled work.
+
+### 6. Service account
+
+The server needs its own access to Firebase to send emails, publish posts and delete workspaces.
+
+1. In the Firebase console, open **Project settings > Service accounts** and choose **Generate new private key**. A JSON file downloads.
+2. Put the whole content of that file on one line after `FIREBASE_SERVICE_ACCOUNT=`, inside single quotes. This prints it on one line:
+
+   ```
+   node -p "JSON.stringify(JSON.parse(require('fs').readFileSync('path/to/key.json','utf8')))"
+   ```
+3. Delete the downloaded file. The key gives full access to your data.
+
+### 7. Email
+
+1. Create an account at [resend.com](https://resend.com).
+2. Under **Domains**, add your domain (a subdomain such as `mail.yourcompany.com` is best) and add the DNS records it shows you. Wait until it says *Verified*.
+3. Under **API keys**, create a key with **Sending access** only, limited to that domain. Put it after `RESEND_API_KEY=`.
+4. Set `EMAIL_FROM` to an address on that domain, for example `"GM Updates <updates@mail.yourcompany.com>"`.
+5. Set `APP_URL` to the public address of the app. Links in emails use it.
+
+Until a domain is verified you can keep `onboarding@resend.dev` as the sender, but **it only delivers to the address of your own Resend account**. Invitations to anyone else are saved without an email. They still work: copy the link under **Settings > People** and send it yourself.
+
+What gets sent: invitations, assigned tasks, mentions, the daily digest, and notices about scheduled posts. People choose their own emails under **Settings > My profile**. Notices about a scheduled post always go to its owner.
+
+### 8. Scheduled posts and digests
+
+Something has to call `/api/cron` regularly. Each call publishes posts that are due, sends reminders, and sends the daily digest once the hour set under **Settings > Workspace** has passed. Calling it often is safe: nothing is sent twice.
+
+First set `CRON_SECRET` to a long random text. This makes one:
+
+```
+node -p "require('crypto').randomBytes(32).toString('hex')"
+```
+
+Then choose one way to call it:
+
+| Way | How often | Good for |
+| --- | --- | --- |
+| Any scheduler service | Every 1 to 5 minutes | Most teams, and the Vercel free plan |
+| Vercel Pro | Every 5 minutes, after a small edit | Teams already on Pro |
+| `npm run jobs` | Every minute while it runs | Your own server, or testing |
+
+**Scheduler service.** Use any service that can call a web address on a timer. Set it to `GET https://your-address/api/cron` with the header `Authorization: Bearer <your CRON_SECRET>`.
+
+**Vercel.** `vercel.json` calls the address once a day at 06:00 UTC, because the free (Hobby) plan [allows no more than one run a day](https://vercel.com/docs/cron-jobs/usage-and-pricing) and refuses to deploy anything more frequent. It may also start up to an hour late. **Once a day is not enough:** posts would go out hours late, and a digest set for later than that moment in your timezone would never be sent. On Pro, change `schedule` to `*/5 * * * *`. On the free plan, keep the file as it is and add a scheduler service. Vercel sends `CRON_SECRET` by itself.
+
+**`npm run jobs`.** Reads `CRON_SECRET` and `APP_URL` from `.env.local` and calls the app every minute. Keep it running. `npm run jobs -- --once` does a single run, which is handy for checking the setup.
+
+A post that is missed for more than 7 days, for example because nothing called the address, is not sent as a surprise later. It stays in the planner as scheduled.
+
+### 9. Put it online
+
+On [Vercel](https://vercel.com/new): import the repository, then add these under **Settings > Environment Variables** before the first deploy: `RESEND_API_KEY`, `EMAIL_FROM`, `FIREBASE_SERVICE_ACCOUNT` (without the outer quotes), `CRON_SECRET`, `APP_URL`. Do not set `NEXT_PUBLIC_USE_EMULATORS`. Check that Vercel's plan allows your use: the free plan is for personal, non-commercial projects.
+
+On your own server: run `npm run build`, then `npm start` behind HTTPS, with the same variables in `.env.local`.
+
+Afterwards add the new address to the authorized domains (step 2).
+
+## When something does not work
+
+| What you see | What to do |
+| --- | --- |
+| "Google sign-in is not turned on" | Step 1 |
+| "This web address is not on the Firebase list" | Step 2 |
+| `redirect_uri_mismatch` from Google | Add the redirect address from step 1 to the OAuth client |
+| Workspaces can't be loaded | Publish the rules, step 4 |
+| "The server isn't connected to Firebase yet" | Step 6 |
+| "Email isn't set up" or "Resend refused this address" | Step 7 |
+| Scheduled posts stay scheduled | Run `npm run jobs -- --once` and read the message. If it can't finish the posts job, the index from step 4 is missing or still being built |
+
+## For developers
+
+```
+npm run typecheck
+npm run lint
+npm test
+```
+
+`npm test` covers the access rules, email templates and scheduled jobs. It needs the emulators, so keep `npm run dev:local` running in another window. The browser tests use installed Chrome against the same setup, for example `node tests/e2e/settings-email.mjs`.
+
+| Folder | What is in it |
+| --- | --- |
+| `app` | Pages and API routes |
+| `features` | One folder for each part of the workspace |
+| `components` | Shared interface parts |
+| `lib/data` | Every write to the database |
+| `lib/server` | Emails, scheduled jobs, server access to Firebase |
+| `firestore.rules` | Who can read and change what |
+
+In local mode, emails are stored in the `devOutbox` collection of the emulator instead of being sent.

@@ -1,0 +1,343 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function ws(wid) { return get(/databases/$(db)/documents/workspaces/$(wid)).data; }
+    function isMember(wid) { return signedIn() && uid() in ws(wid).memberIds; }
+    function isAdmin(wid) { return signedIn() && ws(wid).roles.get(uid(), '') in ['owner', 'admin']; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // Invitations are matched on an address the sign-in provider has verified.
+    function hasVerifiedEmail() { return signedIn() && request.auth.token.get('email_verified', false) == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+
+    // Shapes. Everyone's browser loads these documents, so one malformed document could break the app for the whole team.
+    function text(v, max) { return v is string && v.size() <= max; }
+    function name(v, max) { return text(v, max) && v.size() > 0; }
+    function when(v) { return v == null || v is number || v is timestamp; }
+    function day(v) {
+      return v is string && v.matches('[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))');
+    }
+    function webLink(v) { return text(v, 2000) && v.matches('(?i)https?://.*'); }
+
+    match /users/{id} {
+      allow read, create, update: if signedIn() && uid() == id;
+
+      // Browsers that receive this person's notifications. A token lets its holder send to that browser, so nobody else may see it.
+      match /devices/{device} {
+        function validDevice(d) {
+          return d.keys().hasOnly(['token', 'label', 'createdAt', 'lastSeenAt']) && d.keys().hasAll(['token', 'label', 'createdAt', 'lastSeenAt'])
+            && text(d.token, 2000) && d.token.size() >= 10 && name(d.label, 80) && d.createdAt is number && d.lastSeenAt is number;
+        }
+        allow read, delete: if signedIn() && uid() == id;
+        allow create, update: if signedIn() && uid() == id && device.matches('[A-Za-z0-9_-]{8,64}') && validDevice(request.resource.data);
+      }
+    }
+
+    // Lets people find invitations addressed to them.
+    match /{path=**}/invites/{id} {
+      allow read: if hasVerifiedEmail() && resource.data.email == myEmail();
+    }
+
+    match /workspaces/{wid} {
+      function invitePath() { return /databases/$(db)/documents/workspaces/$(wid)/invites/$(myEmail()); }
+      function before() { return resource.data; }
+      function after() { return request.resource.data; }
+
+      function validWorkspace() {
+        return name(after().name, 80) && text(after().color, 40) && text(after().timezone, 64)
+          && after().digestHour is int && after().digestHour >= 0 && after().digestHour <= 23
+          && after().digestEnabled is bool
+          && after().memberIds.size() == after().memberIds.toSet().size()
+          && after().roles.keys().toSet() == after().memberIds.toSet()
+          && after().roles.values().hasOnly(['owner', 'admin', 'member'])
+          && after().ownerId in after().memberIds
+          // Exactly one owner: the person in ownerId.
+          && after().roles[after().ownerId] == 'owner'
+          && after().roles.values().removeAll(['admin', 'member']).size() == 1;
+      }
+      // Admins edit settings, change roles and remove people. Nobody can add another person directly.
+      function adminEdit() {
+        return before().roles.get(uid(), '') in ['owner', 'admin']
+          && changed().hasOnly(['name', 'color', 'timezone', 'digestHour', 'digestEnabled', 'memberIds', 'roles'])
+          && before().memberIds.hasAll(after().memberIds);
+      }
+      function join() {
+        return hasVerifiedEmail()
+          && !(uid() in before().memberIds)
+          && changed().hasOnly(['memberIds', 'roles'])
+          && after().memberIds == before().memberIds.concat([uid()])
+          && after().roles.diff(before().roles).affectedKeys().hasOnly([uid()])
+          && exists(invitePath())
+          && after().roles[uid()] == get(invitePath()).data.role
+          // Nobody can invite themselves before being removed and walk back in.
+          && before().roles.get(get(invitePath()).data.invitedBy, '') in ['owner', 'admin']
+          // The invitation is used up, so someone who is removed later can't come back with it.
+          && !existsAfter(invitePath());
+      }
+      function leave() {
+        return uid() in before().memberIds
+          && changed().hasOnly(['memberIds', 'roles'])
+          && after().memberIds.toSet() == before().memberIds.toSet().difference([uid()].toSet())
+          && after().roles.diff(before().roles).affectedKeys().hasOnly([uid()]);
+      }
+
+      allow read: if signedIn() && uid() in resource.data.memberIds;
+      allow create: if signedIn() && validWorkspace()
+        && after().keys().hasOnly(['name', 'color', 'ownerId', 'memberIds', 'roles', 'timezone', 'digestHour', 'digestEnabled', 'createdAt'])
+        && after().ownerId == uid() && after().memberIds == [uid()];
+      allow update: if signedIn() && validWorkspace() && (adminEdit() || join() || leave());
+      // Deleting goes through /api/workspace/delete, which also removes everything inside.
+
+      match /members/{id} {
+        function validMember(m) {
+          return name(m.name, 200) && text(m.title, 200) && (m.photoURL == null || webLink(m.photoURL));
+        }
+        allow read: if isMember(wid);
+        allow create: if signedIn() && uid() == id && validMember(request.resource.data)
+          && request.resource.data.email == myEmail()
+          && uid() in getAfter(/databases/$(db)/documents/workspaces/$(wid)).data.memberIds;
+        allow update: if isMember(wid) && (uid() == id || isAdmin(wid)) && !changed().hasAny(['email', 'joinedAt'])
+          && validMember(request.resource.data);
+        // Only together with leaving or being removed.
+        allow delete: if signedIn() && (uid() == id || isAdmin(wid))
+          && !(id in getAfter(/databases/$(db)/documents/workspaces/$(wid)).data.memberIds);
+      }
+
+      match /invites/{email} {
+        allow read: if isMember(wid);
+        allow create, update: if isAdmin(wid)
+          && request.resource.data.email == email && email == email.lower()
+          && request.resource.data.workspaceId == wid
+          && request.resource.data.role in ['admin', 'member']
+          // Shown to people outside the workspace.
+          && text(request.resource.data.workspaceName, 80) && text(request.resource.data.invitedByName, 200)
+          && request.resource.data.keys().hasOnly(['email', 'role', 'workspaceId', 'workspaceName', 'invitedBy', 'invitedByName', 'createdAt'])
+          && request.resource.data.invitedBy == uid();
+        allow delete: if isAdmin(wid) || (hasVerifiedEmail() && email == myEmail());
+      }
+
+      match /{coll}/{id} {
+        function validPlace(d) {
+          return name(d.name, 200) && d.order is number
+            && (coll == 'spaces' ? text(d.color, 40) && d.statuses is list && d.statuses.size() > 0 : d.spaceId is string)
+            && (coll != 'lists' || (text(d.description, 5000) && (d.folderId == null || d.folderId is string)));
+        }
+        // Shared structure: anyone on the team can organise work; deleting needs the creator or an admin.
+        allow read: if coll in ['spaces', 'folders', 'lists'] && isMember(wid);
+        allow create: if coll in ['spaces', 'folders', 'lists'] && isMember(wid)
+          && request.resource.data.createdBy == uid() && validPlace(request.resource.data);
+        allow update: if coll in ['spaces', 'folders', 'lists'] && isMember(wid)
+          && !changed().hasAny(['createdBy', 'spaceId']) && validPlace(request.resource.data);
+        // Whoever made a space may delete it together with the lists and folders other people added to it.
+        allow delete: if coll in ['spaces', 'folders', 'lists'] && isMember(wid)
+          && (resource.data.createdBy == uid() || isAdmin(wid)
+            || (coll != 'spaces' && get(/databases/$(db)/documents/workspaces/$(wid)/spaces/$(resource.data.spaceId)).data.createdBy == uid()));
+      }
+
+      match /tasks/{tid} {
+        function validTask(t) {
+          return name(t.title, 500) && text(t.description, 200000)
+            && t.listId is string && t.spaceId is string && t.statusId is string && t.order is number
+            && t.assigneeIds is list && t.tags is list && t.checklist is list && t.links is list && t.blockedBy is list
+            && (t.get('startDate', null) == null || day(t.startDate)) && (t.get('dueDate', null) == null || day(t.dueDate))
+            && when(t.get('completedAt', null));
+        }
+        allow read, delete: if isMember(wid);
+        allow create: if isMember(wid) && request.resource.data.createdBy == uid() && validTask(request.resource.data);
+        allow update: if isMember(wid) && request.resource.data.createdBy == resource.data.createdBy && validTask(request.resource.data);
+
+        match /comments/{id} {
+          allow read: if isMember(wid);
+          allow create: if isMember(wid) && request.resource.data.authorId == uid()
+            && name(request.resource.data.text, 10000) && request.resource.data.createdAt == request.time;
+          allow update: if isMember(wid) && resource.data.authorId == uid()
+            && changed().hasOnly(['text', 'mentions', 'editedAt']) && name(request.resource.data.text, 10000);
+          // The document has to exist: deleting it also lowers a counter, which must happen once.
+          allow delete: if isMember(wid) && resource != null && (resource.data.authorId == uid() || isAdmin(wid));
+        }
+        match /activity/{id} {
+          allow read, delete: if isMember(wid);
+          allow create: if isMember(wid) && request.resource.data.actorId == uid()
+            && name(request.resource.data.text, 2000) && request.resource.data.createdAt == request.time;
+        }
+      }
+
+      match /channels/{cid} {
+        function channel() { return get(/databases/$(db)/documents/workspaces/$(wid)/channels/$(cid)).data; }
+        function canSee(c) { return isMember(wid) && (c.private == false || uid() in c.memberIds); }
+        // The id names both people, so nobody can open a conversation in other people's place.
+        function validDm(c) {
+          return c.type == 'dm' && c.private == true && c.memberIds.size() == 2
+            && cid == 'dm_' + c.memberIds[0] + '_' + c.memberIds[1];
+        }
+
+        function validChannel(c) { return text(c.name, 80) && text(c.topic, 500) && c.memberIds is list; }
+        function newPeople() { return request.resource.data.memberIds.toSet().difference(resource.data.memberIds.toSet()); }
+        function gonePeople() { return resource.data.memberIds.toSet().difference(request.resource.data.memberIds.toSet()); }
+        // Anyone in the channel can bring teammates in; only its creator and admins take others out.
+        function validPeople() {
+          return !changed().hasAny(['memberIds']) || (
+            ws(wid).memberIds.toSet().hasAll(newPeople())
+            && (gonePeople().hasOnly([uid()]) || resource.data.createdBy == uid() || isAdmin(wid)));
+        }
+        function realActivity() {
+          return !changed().hasAny(['lastMessageAt', 'lastMessageBy'])
+            || (request.resource.data.lastMessageAt == request.time && request.resource.data.lastMessageBy == uid());
+        }
+
+        allow read: if canSee(resource.data);
+        allow create: if isMember(wid) && request.resource.data.createdBy == uid()
+          && validChannel(request.resource.data)
+          && uid() in request.resource.data.memberIds
+          && ws(wid).memberIds.hasAll(request.resource.data.memberIds)
+          && request.resource.data.private is bool
+          && request.resource.data.lastMessageAt == null
+          && ((request.resource.data.type == 'channel' && !cid.matches('dm_.*')) || validDm(request.resource.data));
+        allow update: if canSee(resource.data) && validChannel(request.resource.data)
+          && !changed().hasAny(['type', 'private', 'createdBy', 'createdAt'])
+          && (resource.data.type != 'dm' || !changed().hasAny(['memberIds', 'name']))
+          && validPeople() && realActivity();
+        // Deleting goes through /api/channel/delete, which removes the messages too. If they stayed behind,
+        // a new channel with the same id would open them to everyone.
+
+        // Used for messages and replies.
+        function newMessage(m) {
+          return m.authorId == uid() && name(m.text, 10000) && m.reactions.size() == 0 && m.createdAt == request.time;
+        }
+        function editedMessage(shared) {
+          return changed().hasOnly(shared)
+            || (resource.data.authorId == uid() && changed().hasOnly(shared.concat(['text', 'mentions', 'editedAt'])) && name(request.resource.data.text, 10000));
+        }
+
+        match /messages/{mid} {
+          allow read: if canSee(channel());
+          allow create: if canSee(channel()) && newMessage(request.resource.data);
+          allow update: if canSee(channel()) && editedMessage(['reactions', 'replyCount', 'lastReplyAt'])
+            && request.resource.data.reactions is map && request.resource.data.replyCount is int;
+          allow delete: if canSee(channel()) && resource != null && (resource.data.authorId == uid() || isAdmin(wid));
+
+          match /replies/{id} {
+            allow read: if canSee(channel());
+            allow create: if canSee(channel()) && newMessage(request.resource.data);
+            allow update: if canSee(channel()) && editedMessage(['reactions']) && request.resource.data.reactions is map;
+            allow delete: if canSee(channel()) && resource != null && (resource.data.authorId == uid() || isAdmin(wid));
+          }
+        }
+      }
+
+      match /reads/{id} {
+        allow read, write: if isMember(wid) && uid() == id;
+      }
+
+      match /updates/{id} {
+        function validUpdate(u) {
+          return text(u.done, 20000) && text(u.today, 20000) && text(u.blockers, 20000) && u.taskIds is list && u.reactions is map;
+        }
+        allow read: if isMember(wid);
+        allow create: if isMember(wid) && request.resource.data.authorId == uid()
+          && day(request.resource.data.day) && id == request.resource.data.day + '_' + uid()
+          && validUpdate(request.resource.data);
+        allow update: if isMember(wid) && !changed().hasAny(['authorId', 'day', 'createdAt'])
+          && (resource.data.authorId == uid() || changed().hasOnly(['reactions']))
+          && validUpdate(request.resource.data);
+        allow delete: if isMember(wid) && resource.data.authorId == uid();
+      }
+
+      match /posts/{id} {
+        // A scheduled post is published in the name of updatedBy, so that has to be whoever really wrote it.
+        function validPost(p) {
+          return p.updatedBy == uid()
+            && name(p.title, 500) && text(p.body, 100000) && p.ownerId is string
+            && p.platforms is list && p.platforms.hasOnly(['team', 'instagram', 'facebook', 'linkedin', 'x', 'youtube', 'tiktok', 'blog', 'newsletter'])
+            && p.status in ['idea', 'draft', 'scheduled', 'published']
+            && (p.scheduledAt == null || p.scheduledAt is number) && (p.status != 'scheduled' || p.scheduledAt != null)
+            && (p.channelId == null || p.channelId is string)
+            && (p.mediaUrl == '' || webLink(p.mediaUrl));
+        }
+        allow read, delete: if isMember(wid);
+        allow create: if isMember(wid) && request.resource.data.createdBy == uid() && validPost(request.resource.data);
+        allow update: if isMember(wid) && !changed().hasAny(['createdBy', 'createdAt', 'remindedAt']) && validPost(request.resource.data);
+      }
+
+      match /docs/{id} {
+        function validPage(d) { return text(d.title, 500) && d.content is string && (d.parentId == null || d.parentId is string); }
+        allow read: if isMember(wid);
+        allow create: if isMember(wid) && request.resource.data.createdBy == uid() && request.resource.data.updatedBy == uid()
+          && validPage(request.resource.data);
+        // Deleting a page moves the pages under it up, which does not count as editing them.
+        allow update: if isMember(wid) && !changed().hasAny(['createdBy', 'createdAt']) && validPage(request.resource.data)
+          && (request.resource.data.updatedBy == uid() || changed().hasOnly(['parentId']));
+        allow delete: if isMember(wid) && (resource.data.createdBy == uid() || isAdmin(wid));
+      }
+
+      match /timeEntries/{id} {
+        function validTime(t) {
+          return t.userId == uid() && day(t.day) && t.minutes is number && t.minutes >= 0 && text(t.note, 2000)
+            && t.startedAt is number && (t.endedAt == null || t.endedAt is number) && (t.taskId == null || t.taskId is string);
+        }
+        allow read: if isMember(wid);
+        allow create: if isMember(wid) && validTime(request.resource.data);
+        allow update: if isMember(wid) && resource.data.userId == uid() && validTime(request.resource.data);
+        allow delete: if isMember(wid) && resource.data.userId == uid();
+      }
+
+      // Extra tools. Goals, dashboards and whiteboards are edited together; the rest change how everyone's
+      // tasks behave (or face the public), so only their creator or an admin may edit them.
+      match /{tool}/{id} {
+        function shared() { return tool in ['goals', 'dashboards', 'boards', 'templates']; }
+        function controlled() { return tool in ['fields', 'automations', 'forms']; }
+        function validField(f) {
+          return name(f.name, 100) && f.type in ['text', 'number', 'money', 'select', 'multi', 'date', 'checkbox', 'url', 'person']
+            && f.options is list && f.options.size() <= 50 && text(f.currency, 3) && f.order is number
+            && (f.spaceId == null || name(f.spaceId, 100))
+            && f.keys().hasOnly(['name', 'type', 'options', 'currency', 'spaceId', 'order', 'createdBy', 'createdAt'])
+            // Values already on tasks depend on the type.
+            && (resource == null || f.type == resource.data.type);
+        }
+        function validDashboard(d) {
+          return name(d.name, 200) && d.widgets is list && d.widgets.size() <= 40
+            && d.keys().hasOnly(['name', 'widgets', 'createdBy', 'createdAt']);
+        }
+        function validBoard(b) { return name(b.name, 200) && b.keys().hasOnly(['name', 'createdBy', 'createdAt', 'updatedAt']); }
+        function validCanvas(d) { return (tool != 'dashboards' || validDashboard(d)) && (tool != 'boards' || validBoard(d)); }
+        allow read: if (shared() || controlled()) && isMember(wid);
+        allow create: if (shared() || controlled()) && isMember(wid) && request.resource.data.createdBy == uid()
+          && validCanvas(request.resource.data)
+          && (tool != 'fields' || validField(request.resource.data));
+        allow update: if (shared() || controlled()) && isMember(wid)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && validCanvas(request.resource.data)
+          && (tool != 'fields' || validField(request.resource.data))
+          && (shared() || resource.data.createdBy == uid() || isAdmin(wid));
+        allow delete: if (shared() || controlled()) && isMember(wid)
+          && (resource.data.createdBy == uid() || isAdmin(wid));
+      }
+      match /boards/{id}/items/{item} {
+        function validItem(i) {
+          return i.type in ['note', 'text', 'rect', 'ellipse', 'diamond', 'arrow', 'pen', 'task']
+            && i.x is number && i.y is number && i.w is number && i.h is number && i.w >= 0 && i.h >= 0 && i.z is number
+            && text(i.color, 40) && text(i.text, 10000) && i.points is list && i.points.size() <= 4000
+            && (i.fromId == null || name(i.fromId, 100)) && (i.toId == null || name(i.toId, 100)) && (i.taskId == null || name(i.taskId, 100))
+            && i.keys().hasOnly(['type', 'x', 'y', 'w', 'h', 'z', 'color', 'text', 'points', 'fromId', 'toId', 'taskId', 'createdBy']);
+        }
+        allow read, delete: if isMember(wid);
+        allow create: if isMember(wid) && request.resource.data.createdBy == uid() && validItem(request.resource.data);
+        allow update: if isMember(wid) && request.resource.data.createdBy == resource.data.createdBy && validItem(request.resource.data);
+      }
+
+      match /notifications/{id} {
+        allow read, delete: if isMember(wid) && resource.data.recipientId == uid();
+        allow create: if isMember(wid) && request.resource.data.actorId == uid()
+          && request.resource.data.recipientId in ws(wid).memberIds
+          && request.resource.data.read == false
+          && request.resource.data.kind in ['assigned', 'comment', 'mention', 'chat', 'post', 'update']
+          && name(request.resource.data.title, 200) && text(request.resource.data.body, 500)
+          // A page inside this workspace, never another site.
+          && text(request.resource.data.href, 300) && request.resource.data.href.matches('[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*([?][A-Za-z0-9_=&-]*)?')
+          && request.resource.data.keys().hasOnly(['recipientId', 'actorId', 'kind', 'title', 'body', 'href', 'read', 'createdAt']);
+        allow update: if isMember(wid) && resource.data.recipientId == uid() && changed().hasOnly(['read']);
+      }
+    }
+  }
+}
