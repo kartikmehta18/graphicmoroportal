@@ -80,7 +80,7 @@ export function FieldFilter({ fields, value, onChange }: { fields: CustomField[]
 /* ---------- List view columns ---------- */
 const CELL = "sm:w-32 sm:shrink-0";
 /** Keeps the title readable: past this width the list scrolls sideways. */
-export const listWidth = (n: number) => (n ? ({ "--list-w": `${35 + n * 8}rem` } as CSSProperties) : undefined);
+export const listWidth = (n: number) => (n ? ({ "--list-w": `${40 + n * 8}rem` } as CSSProperties) : undefined);
 export const FieldHeads = ({ fields }: { fields: CustomField[] }) => fields.map((f) => <span key={f.id} title={f.name} className={cn(CELL, "truncate pr-2 pl-1.5")}>{f.name}</span>);
 /** On phones a row shows only the fields that are filled in, each with its name. */
 export const FieldCells = ({ task, fields }: { task: Task; fields: CustomField[] }) => fields.map((f) => (

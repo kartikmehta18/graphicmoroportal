@@ -32,7 +32,7 @@ export function WidgetCard({ widget, tools, note, table, empty, missing, failed,
       <div className="flex shrink-0 items-start gap-2 px-4 pt-3">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm leading-snug font-semibold" title={widget.title}>{widget.title}</h2>
-          {note && <p className="truncate text-xs text-ink-3" title={typeof note === "string" ? note : undefined}>{note}</p>}
+          {note && !problem && <p className="truncate text-xs text-ink-3" title={typeof note === "string" ? note : undefined}>{note}</p>}
         </div>
         {chart && !tools && <IconButton icon={asTable ? ChartNoAxesColumn : Table2} label={asTable ? `Show ${widget.title} as a chart` : `Show ${widget.title} as a table`} className="-mt-1 -mr-2" onClick={() => setAsTable(!asTable)} />}
         {tools}

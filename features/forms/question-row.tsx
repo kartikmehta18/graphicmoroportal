@@ -1,5 +1,4 @@
 "use client";
-import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronRight, GripVertical, Trash2 } from "lucide-react";
@@ -31,7 +30,6 @@ export function QuestionRow({ q, all, error, open, onToggle, onChange, onRemove 
 }
 
 function Editor({ q, all, error, onChange }: { q: FormQuestion; all: FormQuestion[]; error?: string; onChange: (patch: Partial<FormQuestion>) => void }) {
-  const [text, setText] = useState(q.options.join("\n"));
   const fixed = q.mapTo === "priority";
   const choiceError = error && q.label.trim() ? error : null;
   /** One question fills each of title, due date and priority. */
@@ -49,7 +47,7 @@ function Editor({ q, all, error, onChange }: { q: FormQuestion; all: FormQuestio
         </Field>
       </div>
       {hasOptions(q.type) && (fixed ? <p className="text-[13px] text-ink-2">People pick Urgent, High, Normal or Low, so the task gets the right priority.</p> : (
-        <Field label="Choices, one per line" error={choiceError}>{(p) => <Textarea {...p} rows={4} value={text} onChange={(e) => { setText(e.target.value); onChange({ options: e.target.value.split("\n") }); }} />}</Field>
+        <Field label="Choices, one per line" error={choiceError}>{(p) => <Textarea {...p} rows={4} value={q.options.join("\n")} onChange={(e) => onChange({ options: e.target.value.split("\n") })} />}</Field>
       ))}
       <Field label="Help text (optional)" hint="Shown under the question.">{(p) => <Input {...p} maxLength={LIMITS.help} value={q.help} onChange={(e) => onChange({ help: e.target.value })} />}</Field>
       <div className="flex items-center gap-2 text-[13px] text-ink-2"><Switch checked={q.required} label="An answer is required" onChange={(required) => onChange({ required })} />{q.type === "checkbox" ? "The box has to be ticked" : "An answer is required"}</div>

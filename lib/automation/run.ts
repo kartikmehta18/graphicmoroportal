@@ -1,9 +1,9 @@
-import { doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, increment, query, runTransaction, where, writeBatch } from "firebase/firestore";
+import { doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, increment, query, where, writeBatch } from "firebase/firestore";
 import { toast } from "@/components/ui/toast";
 import { col, me, now, ref, type WorkspaceCollection } from "../data/core";
 import { foreignFields, withoutFields } from "../data/fields";
 import { notify } from "../data/notifications";
-import { nextNotice, prepareNext, subtasksOf } from "../data/repeat";
+import { nextNotice, prepareNext, subtasksOf, transact } from "../data/repeat";
 import { activityCol, commentsCol, taskHref } from "../data/tasks";
 import { messagesCol, pushChat } from "../data/chat";
 import { today } from "../dates";
@@ -52,7 +52,7 @@ async function run(wid: string, task: Pick<Task, "id" | "spaceId">, events: Task
   const foreign = Object.fromEntries(await Promise.all([...new Set(away.map((l) => l.spaceId))].map(async (s) => [s, await foreignFields(wid, s)] as const)));
 
   const target = ref(wid, "tasks", task.id);
-  const done = await runTransaction(db, async (tx) => {
+  const done = await transact(async (tx) => {
     const snap = await tx.get(target);
     if (!snap.exists()) return null;
     const t = fromSnap<Task>(snap);

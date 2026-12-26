@@ -247,10 +247,10 @@ describe("due dates in the scheduled job", () => {
     await updateAutomation(wid, a, { enabled: false });
   });
   it("finishes a repeating task and adds the next one", async () => {
-    const a = await make({ name: "Close", trigger: { type: "due", offsetDays: 0 }, actions: [{ type: "setStatus", statusId: "done" }] });
-    const id = await add("Standup notes", { dueDate: "2026-03-10" });
+    const a = await make({ name: "Close", listId: other, trigger: { type: "due", offsetDays: 0 }, actions: [{ type: "setStatus", statusId: "done" }] });
+    const id = await add("Standup notes", { dueDate: "2026-03-10", listId: other });
     await updateTask(wid, id, { recurrence: daily });
-    await add("Point", { parentId: id });
+    await add("Point", { parentId: id, listId: other });
     expect(await run()).toEqual({ automations: 1, errors: 0 });
     expect(await get(id)).toMatchObject({ statusId: "done", recurrence: null });
     expect(await get(`${id}-r1`)).toMatchObject({ dueDate: "2026-03-11", statusId: "todo", createdBy: uid, recurrence: { unit: "day" } });
@@ -260,8 +260,8 @@ describe("due dates in the scheduled job", () => {
   it("does nothing for someone who left, and stays out of private channels", async () => {
     const actions: AutomationAction[] = [{ type: "postToChannel", channelId: "secret", text: "psst" }];
     await admin.doc(`workspaces/${wid}/channels/secret`).set({ type: "channel", name: "secret", private: true, memberIds: ["someone"], createdBy: "someone" });
-    await admin.doc(`workspaces/${wid}/automations/ghost`).set({ ...auto({ spaceId, trigger: { type: "due", offsetDays: 0 }, actions, createdBy: "left-long-ago" }) });
-    const id = await add("Ghost", { dueDate: "2026-03-10" });
+    await admin.doc(`workspaces/${wid}/automations/ghost`).set({ ...auto({ spaceId, trigger: { type: "due", offsetDays: 0 }, actions, conditions: [{ field: "tag", op: "is", value: "ghost" }], createdBy: "left-long-ago" }) });
+    const id = await add("Ghost", { dueDate: "2026-03-10", tags: ["ghost"] });
     expect((await run()).automations).toBe(0);
     await admin.doc(`workspaces/${wid}/automations/ghost`).update({ createdBy: uid });
     expect((await run()).automations).toBe(1);

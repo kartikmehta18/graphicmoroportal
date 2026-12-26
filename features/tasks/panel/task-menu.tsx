@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Copy, FolderInput, Link2, MoreHorizontal, Trash2 } from "lucide-react";
+import { Copy, FolderInput, LayoutTemplate, Link2, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button, IconButton, Select } from "@/components/ui/controls";
 import { ConfirmDialog, Dialog, Menu, MenuItem, MenuSeparator } from "@/components/ui/overlay";
 import { attempt, toast } from "@/components/ui/toast";
 import { shortId } from "@/lib/data/core";
 import { createTask, deleteTask, logActivity, moveTask, taskHref, updateTask } from "@/lib/data/tasks";
+import { SaveTemplateDialog } from "@/features/templates/save-template-dialog";
 import { closeTask, openTask, useHref } from "@/lib/nav";
 import type { Task } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -13,7 +14,7 @@ import { useWorkspace } from "@/lib/workspace-context";
 export function TaskMenu({ task }: { task: Task }) {
   const { wid, tasks, isDone, statusesOf } = useWorkspace();
   const href = useHref();
-  const [dialog, setDialog] = useState<"move" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"move" | "delete" | "template" | null>(null);
   const subs = tasks.filter((t) => t.parentId === task.id);
 
   const copyLink = async () => {
@@ -49,10 +50,12 @@ export function TaskMenu({ task }: { task: Task }) {
         <MenuItem icon={Link2} onSelect={() => void copyLink()}>Copy link</MenuItem>
         <MenuItem icon={Copy} onSelect={() => void duplicate()}>Duplicate</MenuItem>
         {!task.parentId && <MenuItem icon={FolderInput} onSelect={() => setDialog("move")}>Move to another list</MenuItem>}
+        {!task.parentId && <MenuItem icon={LayoutTemplate} onSelect={() => setDialog("template")}>Save as template</MenuItem>}
         <MenuSeparator />
         <MenuItem icon={Trash2} danger onSelect={() => setDialog("delete")}>Delete task</MenuItem>
       </Menu>
       {dialog === "move" && <MoveDialog task={task} hasSubtasks={subs.length > 0} onClose={() => setDialog(null)} />}
+      {dialog === "template" && <SaveTemplateDialog kind="task" name={task.title} tasks={[task]} onClose={() => setDialog(null)} />}
       {dialog === "delete" && (
         <ConfirmDialog title="Delete this task?" confirmLabel="Delete task" onConfirm={remove} onClose={() => setDialog(null)}>
           “{task.title}”{subs.length ? `, its ${subs.length === 1 ? "subtask" : `${subs.length} subtasks`}` : ""} and the comments go for everyone. This cannot be undone.

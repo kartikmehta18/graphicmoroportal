@@ -43,6 +43,7 @@ export function FieldManager({ spaceId }: { spaceId: string | null }) {
   const nameOf = (id: string) => fields.find((f) => f.id === id)?.name ?? "field";
   return (
     <div className="space-y-3">
+      {!fields.every(canEdit) && <p className="text-[13px] text-ink-2">You can fill in every field. Only the person who made a field, or an admin, can change it.</p>}
       {fields.length ? (
         <DndContext id="fields" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={{ announcements: announce(nameOf, nameOf), screenReaderInstructions: INSTRUCTIONS }}>
           <SortableContext items={fields.map((f) => f.id)} strategy={verticalListSortingStrategy}>
@@ -69,8 +70,7 @@ function FieldRow({ field: f, editable, onEdit, onDelete }: { field: CustomField
       <Icon className="size-4 shrink-0 text-ink-3" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{f.name}</p>
-        <p className="text-xs text-ink-3">{[label + (f.type === "money" ? ` (${f.currency})` : ""), hasOptions(f.type) && plural(f.options.length, "choice"), `In ${where}`].filter(Boolean).join(" · ")}</p>
-        {!editable && <p className="text-xs text-ink-3">Only {person(f.createdBy).name} or an admin can change this field.</p>}
+        <p className="text-xs text-ink-3">{[label + (f.type === "money" ? ` (${f.currency})` : ""), hasOptions(f.type) && plural(f.options.length, "choice"), `In ${where}`, !editable && `Made by ${person(f.createdBy).name}`].filter(Boolean).join(" · ")}</p>
       </div>
       {editable && <><IconButton icon={Pencil} label={`Edit ${f.name}`} onClick={onEdit} /><IconButton icon={Trash2} label={`Delete ${f.name}`} onClick={onDelete} /></>}
     </li>

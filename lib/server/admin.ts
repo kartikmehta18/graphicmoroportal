@@ -23,8 +23,8 @@ function adminApp(): App {
   const existing = getApps().find((a) => a.name === NAME);
   if (existing) return existing;
   if (usingEmulators()) {
-    process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-    process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+    process.env.FIRESTORE_EMULATOR_HOST = process.env.NEXT_PUBLIC_TEST_DB_ADDRESS || "127.0.0.1:8080";
+    process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.NEXT_PUBLIC_TEST_LOGIN_ADDRESS || "127.0.0.1:9099";
     return initializeApp({ projectId: "demo-gmupdates" }, NAME);
   }
   const account = parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT);

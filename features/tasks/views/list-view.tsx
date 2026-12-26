@@ -37,7 +37,7 @@ function RowBody({ task, subs, listName, day, shown, expanded, onExpand, selecte
   const quiet = "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100";
   return (
     <div className={cn("group/row flex flex-col border-b border-line py-0.5 pr-2 sm:min-h-9 sm:flex-row sm:items-center", selected ? "bg-brand-soft" : "bg-surface hover:bg-canvas")}>
-      <div className="flex min-w-0 flex-1 items-center gap-1 pl-1">
+      <div className={cn("flex min-w-0 flex-1 items-center gap-1 pl-1", shown.length > 0 && "bg-inherit sm:sticky sm:left-0 sm:z-[1]")}>
         <span className="flex w-5 shrink-0 justify-center">{handle}</span>
         <span className="flex w-5 shrink-0 justify-center">{onSelect && <input type="checkbox" checked={!!selected} onChange={onSelect} aria-label={`Select ${task.title}`} className={cn("size-3.5 accent-(--brand)", !anySelected && quiet)} />}</span>
         <span className="flex w-5 shrink-0 justify-center">
@@ -78,7 +78,7 @@ function GroupSection({ group, count, open, onToggle, empty, children }: { group
   const p = priorityOf(group.priority ?? null);
   return (
     <section ref={setNodeRef} aria-label={group.label} className={cn("rounded-lg", isOver && "ring-2 ring-brand/40")}>
-      <h2>
+      <h2 className="w-fit sm:sticky sm:left-4">
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex h-9 items-center gap-2 rounded-md px-1.5 text-sm font-semibold hover:bg-sunken">
           {open ? <ChevronDown className="size-4 text-ink-3" aria-hidden /> : <ChevronRight className="size-4 text-ink-3" aria-hidden />}
           {group.status && <StatusDot status={group.status} />}

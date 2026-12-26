@@ -60,7 +60,16 @@ Run the second command again whenever `firestore.rules` or `firestore.indexes.js
 
 Copy `.env.example` to `.env.local`. That file holds secrets and is ignored by git: never commit it or send it to anyone.
 
-Run `npm run dev` and open <http://localhost:3000>. This uses the real Firebase project. Sign in, create your workspace, and continue below for emails and scheduled work.
+Run `npm run dev` and open <http://localhost:3000>. `TEST_DB` in `.env.local` picks the database:
+
+| Setting | Database |
+| --- | --- |
+| `TEST_DB=true` | A test database on this computer. A yellow "Test database" label shows on every page, and you sign in with any made-up name. |
+| `TEST_DB=false` or empty | The real Firebase project. |
+
+The test database runs at `TEST_DB_ADDRESS` and `TEST_LOGIN_ADDRESS`, and its data is kept in `TEST_DB_FOLDER`. It starts and saves by itself, and needs Java and `npm install -g firebase-tools`. After changing any of these, press Ctrl+C and run `npm run dev` again.
+
+With the real database: Sign in, create your workspace, and continue below for emails and scheduled work.
 
 ### 6. Service account
 

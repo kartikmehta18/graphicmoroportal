@@ -2,19 +2,12 @@
 import { useState, useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { Button, Field, Input, Switch, Tabs } from "@/components/ui/controls";
+import { Button, Field, Input, Tabs } from "@/components/ui/controls";
 import { attempt, toast } from "@/components/ui/toast";
-import { useAuth } from "@/lib/auth-context";
-import { savePrefs, updateMyMember } from "@/lib/data/workspaces";
-import { DEFAULT_PREFS, type UserPrefs } from "@/lib/types";
+import { updateMyMember } from "@/lib/data/workspaces";
 import { useWorkspace } from "@/lib/workspace-context";
-import { Section, Setting } from "./section";
+import { Section } from "./section";
 
-const PREFS: { id: keyof UserPrefs; title: string; note: string }[] = [
-  { id: "emailAssigned", title: "A task is assigned to me", note: "Sent right away." },
-  { id: "emailMentions", title: "Someone mentions me", note: "In a chat or a task comment. Sent right away." },
-  { id: "emailDigest", title: "Daily digest", note: "Overdue and due tasks, teammates who are stuck, and a nudge for your update." },
-];
 type Theme = "light" | "dark" | "system";
 const stored = (): Theme => {
   try { return (localStorage.getItem("gm-theme") as Theme | null) ?? "system"; } catch { return "system"; }
@@ -31,7 +24,6 @@ function setTheme(t: Theme) {
 
 export function ProfileTab() {
   const { wid, uid, person, workspace } = useWorkspace();
-  const { profile } = useAuth();
   const me = person(uid);
   const [draft, setDraft] = useState<{ name?: string; title?: string }>({});
   const [busy, setBusy] = useState(false);
@@ -39,7 +31,6 @@ export function ProfileTab() {
   const name = draft.name ?? me.name;
   const title = draft.title ?? me.title;
   const dirty = name.trim() !== me.name || title.trim() !== me.title;
-  const prefs = { ...DEFAULT_PREFS, ...profile?.prefs };
 
   const save = async () => {
     setBusy(true);
@@ -58,11 +49,6 @@ export function ProfileTab() {
           </div>
           <Button type="submit" variant="primary" busy={busy} disabled={!dirty || !name.trim()}>Save profile</Button>
         </form>
-      </Section>
-      <Section title="Emails" intro="These apply to all your workspaces. Everything also appears in your inbox here. If you own a scheduled post, you always get an email when it is due.">
-        <div className="divide-y divide-line">
-          {PREFS.map((x) => <Setting key={x.id} title={x.title} note={x.note} control={<Switch label={`Email me: ${x.title}`} checked={prefs[x.id]} disabled={!profile} onChange={(on) => void attempt(savePrefs({ ...prefs, [x.id]: on }))} />} />)}
-        </div>
       </Section>
       <Section title="Theme" intro="Saved on this device.">
         <div className="w-fit"><Tabs<Theme> label="Theme" value={theme} onChange={setTheme} items={[{ id: "light", label: "Light", icon: Sun }, { id: "dark", label: "Dark", icon: Moon }, { id: "system", label: "Same as device", icon: Monitor }]} /></div>

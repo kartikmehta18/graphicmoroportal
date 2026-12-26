@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Check, ListChecks, ListTree, MessageSquare, Plus } from "lucide-react";
 import { DatePicker } from "@/components/pickers";
 import { Select } from "@/components/ui/controls";
+import { RepeatMark } from "@/features/recurrence/repeat-field";
 import { cn } from "@/lib/cn";
 import type { Day, Task, TaskList } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -31,7 +32,7 @@ export function Counts({ task, subs }: { task: Task; subs?: Task[] }) {
 }
 /** Due date picker that turns red when late; the picker's own text color wins over its overdue class. */
 export function DueCell({ task, overdue, onChange }: { task: Task; overdue: boolean; onChange: (d: Day | null) => void }) {
-  return <DatePicker compact value={task.dueDate} overdue={overdue} onChange={onChange} />;
+  return <span className="inline-flex items-center"><DatePicker compact value={task.dueDate} overdue={overdue} onChange={onChange} /><RepeatMark task={task} /></span>;
 }
 export function DoneBox({ done, title, onToggle }: { done: boolean; title: string; onToggle: () => void }) {
   return (

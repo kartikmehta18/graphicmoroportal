@@ -49,7 +49,8 @@ describe("due posts", () => {
     expect((await ws().collection("posts").doc("p1").get()).data()).toMatchObject({ status: "published", publishedAt: NOW });
     expect((await ws().collection("channels").doc("news").get()).data()!.lastMessageBy).toBe(ann);
     expect(await messages("later")).toHaveLength(0);
-    expect((await notes("post")).filter((n) => n.title.includes("p1"))).toHaveLength(1);
+    expect((await notes("post")).filter((n) => n.title.includes("p1")).map((n) => [n.recipientId, n.title])).toEqual(expect.arrayContaining([[ann, "Published: Post p1"], [bob, "Post published: Post p1"]]));
+    expect((await notes("post")).filter((n) => n.title.includes("p1"))).toHaveLength(2);
     expect((await outbox(`post-published/${id}-p1`)).map((m) => m.to)).toEqual([`${ann}@example.com`]);
   });
   it("reminds once per scheduled time about outside platforms and leaves the status alone", async () => {

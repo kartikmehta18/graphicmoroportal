@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Copy, Eye, ExternalLink, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { PeoplePicker, StatusDot } from "@/components/pickers";
 import { PageHeader } from "@/components/shell/page-header";
 import { AvatarStack } from "@/components/ui/avatar";
@@ -82,24 +82,25 @@ export function FormBuilder({ form }: { form: Form }) {
   const copyLink = () => navigator.clipboard.writeText(window.location.origin + publicPath(wid, form.id)).then(
     () => toast(live ? "Link copied" : "Link copied. Open the form before you share it."), () => toast("The browser blocked copying. Open the public page and copy its address.", { tone: "error" }));
 
-  const preview = <FormView form={{ title: v.title, description: v.description, questions: v.questions }}><span className="text-[13px] text-ink-3">Preview. Nothing is sent.</span></FormView>;
+  const preview = <FormView form={cleanInput(v)}><span className="text-[13px] text-ink-3">Preview. Nothing is sent.</span></FormView>;
   return (
     <>
       <PageHeader title={form.title} eyebrow={<Link href={href("forms")} className="hover:text-ink hover:underline">Forms</Link>} actions={<>
         {dirty && <Button variant="ghost" className="max-sm:hidden" onClick={() => { setDraft(null); setTried(false); }}>Discard changes</Button>}
         {canEdit && <Button variant="primary" busy={busy} disabled={!dirty} onClick={save}>{dirty ? "Save form" : "Saved"}</Button>}
         <Menu label="Form options" align="end" trigger={(p) => <IconButton icon={MoreHorizontal} label="Form options" {...p} />}>
+          <MenuItem icon={Copy} onSelect={copyLink}>Copy link</MenuItem>
           <MenuItem icon={ExternalLink} onSelect={() => window.open(publicPath(wid, form.id), "_blank", "noopener")}>Open public page</MenuItem>
           {dirty && <MenuItem onSelect={() => { setDraft(null); setTried(false); }}>Discard changes</MenuItem>}
           {canEdit && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDeleting(true)}>Delete form</MenuItem></>}
         </Menu>
       </>}>
-        <Tabs<Tab> label="Form" value={tab} onChange={setTab} items={[{ id: "edit", label: "Edit", icon: Pencil }, { id: "preview", label: "Preview", icon: Eye }, { id: "answers", label: answers.length ? `Answers (${answers.length})` : "Answers" }]} />
-        <div className="flex items-center gap-2 sm:ml-auto">
+        <Tabs<Tab> label="Form" value={tab} onChange={setTab} items={[{ id: "edit", label: "Edit" }, { id: "preview", label: "Preview" }, { id: "answers", label: answers.length ? `Answers (${answers.length})` : "Answers" }]} />
+        <div className="ml-auto flex items-center gap-2">
           <Switch checked={live} disabled={!canEdit} label="Accept answers" onChange={toggleOpen} />
           <span className={cn("text-[13px]", live ? "font-medium" : "text-ink-3")}>{live ? "Open" : "Closed"}</span>
         </div>
-        <Button size="sm" icon={Copy} onClick={copyLink}>Copy link</Button>
+        <Button size="sm" icon={Copy} className="max-sm:hidden" onClick={copyLink}>Copy link</Button>
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "answers" && <AnswerList form={form} listGone={!savedList} />}

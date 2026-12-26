@@ -25,13 +25,14 @@ import { TaskRows, WidgetCard, type WidgetProps } from "./widget-card";
 
 const LINK = "font-medium text-brand-ink underline underline-offset-2";
 
-/** One line that says which tasks are included: "Overdue, Marketing, assigned to you". */
-export function describe(c: Config, ws: WorkspaceState, withShow = true) {
+/** One line that says which tasks are included: "Overdue, Marketing, assigned to you". Leaves out what the title already says. */
+function describe(c: Config, ws: WorkspaceState, title: string | null = null) {
   const show = str(c, "show");
   const days = num(c, "days", 7);
   const p = str(c, "person");
   const place = str(c, "listId") ? ws.lists.find((l) => l.id === c.listId)?.name : str(c, "spaceId") ? ws.spaces.find((s) => s.id === c.spaceId)?.name : "all spaces";
-  const what = !withShow ? "" : usesDays(show) ? `${show === "soon" ? "Due" : "Finished"} in ${days} days` : (SHOWS.find((s) => s.id === show)?.label ?? "");
+  const label = title === null ? "" : usesDays(show) ? `${show === "soon" ? "Due" : "Finished"} in ${days} days` : (SHOWS.find((s) => s.id === show)?.label ?? "");
+  const what = title?.toLowerCase().includes(label.toLowerCase()) ? "" : label;
   const text = [what, place, p === VIEWER ? "assigned to you" : p === NOBODY ? "without an owner" : p ? ws.person(p).name : "", str(c, "priority") && `${c.priority} priority`, str(c, "tag") && `#${c.tag}`].filter(Boolean).join(", ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -46,7 +47,7 @@ function NumberWidget({ widget, tools, day, show }: WidgetProps) {
   const { ws, tasks } = usePicked(c, day);
   const late = str(c, "show") === "overdue" && tasks.length > 0;
   return (
-    <WidgetCard widget={widget} tools={tools} note={describe(c, ws)} missing={missingPart(c, ws)} loading={ws.tasksLoading}>
+    <WidgetCard widget={widget} tools={tools} note={describe(c, ws, widget.title)} missing={missingPart(c, ws)} loading={ws.tasksLoading}>
       <button type="button" disabled={!tasks.length} onClick={() => show(widget.title, tasks)} aria-label={`${count(tasks.length, "task")}. ${widget.title}`} className="-mx-1.5 rounded-lg px-1.5 text-left enabled:hover:bg-sunken">
         <span className={cn("text-3xl leading-tight font-semibold", late && "text-danger")}>{tasks.length}</span>
         <span className="ml-2 text-xs text-ink-3">{late ? `oldest was due ${dayLabel(oldestDue(tasks)!)}` : tasks.length === 1 ? "task" : "tasks"}</span>
@@ -61,7 +62,7 @@ function TasksWidget({ widget, tools, day, show }: WidgetProps) {
   const { ws, tasks } = usePicked(c, day);
   const sorted = sortTasks(tasks, str(c, "sort"));
   return (
-    <WidgetCard widget={widget} tools={tools} note={`${describe(c, ws)}: ${tasks.length}`} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && "No tasks match right now."}>
+    <WidgetCard widget={widget} tools={tools} note={`${describe(c, ws, widget.title)}: ${tasks.length}`} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && "No tasks match right now."}>
       <TaskRows tasks={sorted.slice(0, MAX_LISTED)} day={day} />
       {sorted.length > MAX_LISTED && <button type="button" className={cn("mt-1 text-[13px]", LINK)} onClick={() => show(widget.title, sorted)}>Show all {sorted.length}</button>}
     </WidgetCard>
@@ -81,7 +82,7 @@ function StatusWidget({ widget, tools, day, show }: WidgetProps) {
   const rows = [...groups.values()].sort((a, b) => order[a.status.kind] - order[b.status.kind]);
   const share = (n: number) => `${Math.round((n / Math.max(1, tasks.length)) * 100)}%`;
   return (
-    <WidgetCard widget={widget} tools={tools} note={describe(c, ws, false)} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && (withDone ? "No tasks here yet." : "No open tasks here.")}
+    <WidgetCard widget={widget} tools={tools} note={describe(c, ws)} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && (withDone ? "No tasks here yet." : "No open tasks here.")}
       table={{ head: ["Status", "Tasks", "Share"], rows: rows.map((r) => [r.status.name, r.tasks.length, share(r.tasks.length)]) }}>
       <Bars rows={rows.map((r) => ({ id: r.status.name, label: r.status.name, before: <StatusDot status={r.status} />, value: r.tasks.length, text: String(r.tasks.length), detail: `${share(r.tasks.length)} of ${count(tasks.length, "task")}`, onSelect: () => show(`${widget.title}: ${r.status.name}`, r.tasks) }))} />
     </WidgetCard>
@@ -96,7 +97,7 @@ function WorkloadWidget({ widget, tools, day, show }: WidgetProps) {
   for (const t of tasks) for (const id of t.assigneeIds.length ? t.assigneeIds : [NOBODY]) map.set(id, [...(map.get(id) ?? []), t]);
   const rows = [...map].map(([id, mine]) => ({ id, name: id === NOBODY ? "Nobody assigned" : ws.person(id).name, tasks: mine, minutes: mine.reduce((n, t) => n + (t.estimateMinutes ?? 0), 0) })).sort((a, b) => b.tasks.length - a.tasks.length || a.name.localeCompare(b.name));
   return (
-    <WidgetCard widget={widget} tools={tools} note={`${describe(c, ws, false)}. Shared tasks count for everyone on them.`} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && "No open tasks, so nobody has work waiting."}
+    <WidgetCard widget={widget} tools={tools} note={`${describe(c, ws)}. Shared tasks count for everyone on them.`} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && "No open tasks, so nobody has work waiting."}
       table={{ head: ["Person", "Open tasks", "Estimated hours"], rows: rows.map((r) => [r.name, r.tasks.length, hours(r.minutes)]) }}>
       <PairBars heads={["Open tasks", "Estimated hours"]} rows={rows.map((r) => ({ id: r.id, label: r.name, before: face(ws, r.id), values: [r.tasks.length, r.minutes], texts: [String(r.tasks.length), `${hours(r.minutes)}h`], detail: `${count(r.tasks.length, "open task")}, ${minutesLabel(r.minutes)} estimated`, onSelect: () => show(`${r.name}: open tasks`, r.tasks) }))} />
     </WidgetCard>
@@ -110,7 +111,7 @@ function CompletedWidget({ widget, tools, day, show }: WidgetProps) {
   const period: Period = days <= 7 ? 7 : days <= 30 ? 30 : 90;
   const slots = buckets(shiftDay(day, 1 - days), day, period).map((b) => ({ ...b, tasks: tasks.filter((t) => within(t.completedAt, b.from, b.to)) }));
   return (
-    <WidgetCard widget={widget} tools={tools} note={`${describe(c, ws, false)}, last ${days} days: ${tasks.length}`} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && `Nothing was finished in the last ${days} days.`}
+    <WidgetCard widget={widget} tools={tools} note={`${describe(c, ws)}, last ${days} days: ${tasks.length}`} missing={missingPart(c, ws)} loading={ws.tasksLoading} empty={!tasks.length && `Nothing was finished in the last ${days} days.`}
       table={{ head: [period === 7 ? "Day" : "Week", "Finished tasks"], rows: slots.map((b) => [b.long, b.tasks.length]) }}>
       <Columns unit={(n) => `${n} finished`} items={slots.map((b) => ({ id: b.from, label: b.label, long: b.long, value: b.tasks.length, onSelect: () => show(`Finished ${b.long}`, b.tasks) }))} />
     </WidgetCard>
@@ -229,7 +230,7 @@ function TimeWidget({ widget, tools, day }: WidgetProps) {
   })).filter((r) => r.minutes).sort((a, b) => b.minutes - a.minutes);
   const share = (n: number) => `${Math.round((n / Math.max(1, total)) * 100)}% of the total`;
   return (
-    <WidgetCard widget={widget} tools={tools} note={`${describe({ ...c, listId: "" }, ws, false).replace("assigned to you", "you")}, last ${days} days: ${minutesLabel(total)}`} loading={loading} failed={!!error} missing={missingPart(c, ws)}
+    <WidgetCard widget={widget} tools={tools} note={`${describe({ ...c, listId: "" }, ws).replace("assigned to you", "you")}, last ${days} days: ${minutesLabel(total)}`} loading={loading} failed={!!error} missing={missingPart(c, ws)}
       empty={!rows.length && <>No time logged in the last {days} days. <Link href={href("time")} className={LINK}>Start a timer</Link></>}
       table={{ head: [by === "person" ? "Person" : by === "space" ? "Space" : "Task", "Time", "Hours"], rows: rows.map((r) => [r.label, minutesLabel(r.minutes), hours(r.minutes)]) }}>
       <Bars rows={rows.map((r) => ({ id: r.id, label: r.label, before: by === "person" ? face(ws, r.id) : undefined, value: r.minutes, text: `${hours(r.minutes)}h`, detail: `${minutesLabel(r.minutes)}, ${share(r.minutes)}`, onSelect: r.open }))} />
@@ -240,7 +241,7 @@ function TimeWidget({ widget, tools, day }: WidgetProps) {
 function NoteWidget({ widget, tools, setConfig }: WidgetProps) {
   const text = str(widget.config, "text");
   const toggle = (line: number) => setConfig({ text: text.split("\n").map((l, i) => (i !== line ? l : /\[[xX]\]/.test(l) ? l.replace(/\[[xX]\]/, "[ ]") : l.replace("[ ]", "[x]"))).join("\n") });
-  return <WidgetCard widget={widget} tools={tools} empty={!text.trim() && "This note is empty. Choose Edit, then open its settings to write something."}><Markdown text={text} className="text-[13px]" onToggle={toggle} /></WidgetCard>;
+  return <WidgetCard widget={widget} tools={tools} empty={!text.trim() && "This note is empty. Choose Edit, then open its settings to write something."}><Markdown text={text} className="text-[13px] [&>:first-child]:mt-0" onToggle={toggle} /></WidgetCard>;
 }
 
 export const BODIES: Record<WidgetType, ComponentType<WidgetProps>> = {

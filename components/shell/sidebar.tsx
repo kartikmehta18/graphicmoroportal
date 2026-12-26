@@ -2,14 +2,16 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, ClipboardList, LayoutDashboard, PenTool, Target, Zap, CalendarClock, ChevronDown, ChevronRight, Clock, FileText, Folder as FolderIcon, Inbox, List, LogOut, MessagesSquare, Moon, MoreHorizontal, Pencil, Plus, Search, Settings, Sun, Sunrise, Trash2, UserPlus, SunMedium, Layers, type LucideIcon } from "lucide-react";
+import { BarChart3, ClipboardList, LayoutDashboard, PenTool, Target, Zap, CalendarClock, ChevronDown, ChevronRight, Clock, FileText, Folder as FolderIcon, Inbox, List, LogOut, MessagesSquare, Moon, MoreHorizontal, Pencil, Plus, Search, Settings, Sun, Sunrise, Trash2, UserPlus, SunMedium, Layers, LayoutTemplate, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { LogoMark } from "@/components/ui/logo";
 import { ConfirmDialog, Menu, MenuItem, MenuSeparator } from "@/components/ui/overlay";
+import { NewListDialog } from "@/features/templates/new-list-dialog";
+import { SaveTemplateDialog } from "@/features/templates/save-template-dialog";
 import { signOut } from "@/lib/auth-context";
 import { cn } from "@/lib/cn";
 import { APP_NAME, COLORS } from "@/lib/constants";
-import { createFolder, createList, createSpace, deleteFolder, deleteList, deleteSpace, updateFolder, updateList, updateSpace } from "@/lib/data/spaces";
+import { createFolder, createSpace, deleteFolder, deleteList, deleteSpace, updateFolder, updateList, updateSpace } from "@/lib/data/spaces";
 import { useHref } from "@/lib/nav";
 import type { Folder, Space, TaskList } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -51,6 +53,7 @@ function useTheme() {
 type Dlg =
   | { kind: "space" } | { kind: "folder" | "list"; spaceId: string; folderId: string | null }
   | { kind: "rename"; what: "space" | "folder" | "list"; id: string; name: string; color?: string }
+  | { kind: "template"; id: string; name: string }
   | { kind: "delete"; what: "space" | "folder" | "list"; id: string; name: string };
 
 export function Sidebar() {
@@ -87,6 +90,7 @@ export function Sidebar() {
       <Row href={href(`l/${l.id}`)} active={at(`l/${l.id}`)} after={more(`Options for ${l.name}`, <>
         <MenuItem icon={Plus} onSelect={() => newTask({ listId: l.id })}>New task</MenuItem>
         <MenuItem icon={Pencil} onSelect={() => setDlg({ kind: "rename", what: "list", id: l.id, name: l.name })}>Rename</MenuItem>
+        <MenuItem icon={LayoutTemplate} onSelect={() => setDlg({ kind: "template", id: l.id, name: l.name })}>Save as template</MenuItem>
         {mayDelete(l.createdBy) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDlg({ kind: "delete", what: "list", id: l.id, name: l.name })}>Delete list</MenuItem></>}
       </>)}>
         <List className="size-4 shrink-0 opacity-70" aria-hidden /><span className="truncate">{l.name}</span>
@@ -171,7 +175,8 @@ export function Sidebar() {
 
       {dlg?.kind === "space" && <NameDialog title="New space" initialColor={COLORS[spaces.length % COLORS.length]} submitLabel="Create space" onClose={() => setDlg(null)} onSubmit={async (n, c) => { const { listId } = await createSpace(wid, n, c); router.push(href(`l/${listId}`)); }} />}
       {dlg?.kind === "folder" && <NameDialog title="New folder" submitLabel="Create folder" onClose={() => setDlg(null)} onSubmit={(n) => createFolder(wid, dlg.spaceId, n)} />}
-      {dlg?.kind === "list" && <NameDialog title="New list" submitLabel="Create list" onClose={() => setDlg(null)} onSubmit={async (n) => { router.push(href(`l/${await createList(wid, { spaceId: dlg.spaceId, folderId: dlg.folderId, name: n })}`)); }} />}
+      {dlg?.kind === "list" && <NewListDialog spaceId={dlg.spaceId} folderId={dlg.folderId} onClose={() => setDlg(null)} onCreated={(id) => router.push(href(`l/${id}`))} />}
+      {dlg?.kind === "template" && <SaveTemplateDialog kind="list" name={dlg.name} tasks={tasks.filter((t) => t.listId === dlg.id && !t.parentId)} onClose={() => setDlg(null)} />}
       {dlg?.kind === "rename" && <NameDialog title={`Rename ${dlg.what}`} initial={dlg.name} initialColor={dlg.color} submitLabel="Save" onClose={() => setDlg(null)} onSubmit={(name, color) => dlg.what === "space" ? updateSpace(wid, dlg.id, { name, color }) : dlg.what === "folder" ? updateFolder(wid, dlg.id, { name }) : updateList(wid, dlg.id, { name })} />}
       {dlg?.kind === "delete" && (
         <ConfirmDialog title={`Delete ${dlg.name}?`} confirmLabel={`Delete ${dlg.what}`} onClose={() => setDlg(null)} onConfirm={async () => {

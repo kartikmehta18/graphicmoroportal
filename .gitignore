@@ -44,6 +44,9 @@ next-env.d.ts
 /.next-test/
 /.next-e2e/
 *-debug.log
+/.test-db/
+/.test-db.firebase.json
+/firebase-export-*/
 
 # service account keys
 *service-account*.json

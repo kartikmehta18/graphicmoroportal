@@ -107,11 +107,17 @@ function NumberBox({ field: f, saved, dense, onSave }: { field: CustomField; sav
     if (next.trim() && v === null) { setBad(true); return false; }
     return v === saved ? undefined : onSave(v);
   }, f.name);
+  const startTyping = (e: React.FocusEvent<HTMLInputElement>) => {
+    const box = e.currentTarget;
+    setTyping(true);
+    // Swapping "₹1,200" for "1200" loses the selection that tabbing into the box made.
+    queueMicrotask(() => { if (document.activeElement === box) box.select(); });
+  };
   const plain = typing || bad || draft.text !== raw || saved === null;
   return (
     <>
       <input aria-label={f.name} inputMode="decimal" placeholder={dense ? "–" : "None"} maxLength={40} value={plain ? draft.text : numberLabel(f, saved)}
-        aria-invalid={bad || undefined} aria-describedby={bad ? id : undefined} onFocus={() => setTyping(true)}
+        aria-invalid={bad || undefined} aria-describedby={bad ? id : undefined} onFocus={startTyping}
         onChange={(e) => { setBad(false); draft.change(e.target.value); }} onBlur={() => { setTyping(false); draft.flush(); }}
         onKeyDown={keys(() => { setBad(false); draft.reset(); }, bad || draft.text !== raw)} className={cn(BOX, "tabular-nums", !dense && "max-w-44", bad && "ring-1 ring-danger")} />
       {bad && <Problem id={id}>Use digits only, such as 1250.50.</Problem>}

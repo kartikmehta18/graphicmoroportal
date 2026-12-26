@@ -11,6 +11,7 @@ import { toggleAssignee, updateTask } from "@/lib/data/tasks";
 import { minutesLabel, today } from "@/lib/dates";
 import type { Status, Task } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
+import { RepeatField } from "@/features/recurrence/repeat-field";
 import { parseDuration } from "@/features/time/duration";
 import { exactDay, quote } from "./helpers";
 import { GrowingText } from "./parts";
@@ -59,6 +60,7 @@ export function Fields({ task, onStatus }: { task: Task; onStatus: (t: Task, s: 
       <Row label="Start date"><DatePicker label="Start date" value={task.startDate} onChange={(d) => d !== task.startDate && save({ startDate: d }, d ? `set the start date to ${exactDay(d)}` : "cleared the start date")} /></Row>
       <Row label="Due date"><DatePicker value={task.dueDate} overdue={!!task.dueDate && task.dueDate < today() && !isDone(task)} onChange={(d) => d !== task.dueDate && save({ dueDate: d }, d ? `set the due date to ${exactDay(d)}` : "cleared the due date")} /></Row>
       {backwards && <p role="status" className="my-1 flex items-center gap-2 rounded-lg bg-sun-soft px-3 py-1.5 text-[13px] text-sun-ink sm:col-span-2"><AlertTriangle className="size-4 shrink-0" aria-hidden />The start date is after the due date.</p>}
+      {!task.parentId && <Row label="Repeats" wide><RepeatField task={task} /></Row>}
       <Row label="Tags" wide><TagsField task={task} /></Row>
     </div>
   );

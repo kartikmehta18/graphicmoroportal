@@ -11,6 +11,7 @@ export async function launch() {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
+    page.setDefaultNavigationTimeout(60_000); // the dev server compiles pages on demand
     page.on("console", (m) => m.type() === "error" && problems.push(`[${name}] ${m.text().slice(0, 400)}${/^Failed to load/.test(m.text()) ? ` ${m.location().url}` : ""}`));
     page.on("pageerror", (e) => problems.push(`[${name}] ${e.message.slice(0, 400)}`));
     page.signIn = async (path = "/login") => {

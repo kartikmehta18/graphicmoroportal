@@ -14,7 +14,7 @@ export const spaceStatuses = async (wid: string, spaceId: string): Promise<Statu
   const r = ref(wid, "spaces", spaceId);
   return fromSnap<Space>(await getDocFromCache(r).catch(() => getDoc(r))).statuses ?? [];
 };
-const body = (t: Task) => { const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = t; return rest; };
+const body = (t: object) => Object.fromEntries(Object.entries(t).filter(([k]) => !["id", "createdAt", "updatedAt"].includes(k)));
 
 /**
  * Reads what the next task needs, inside a transaction that finishes `t`. Returns a function that writes it, or null when
@@ -44,6 +44,18 @@ export async function prepareNext(tx: Transaction, wid: string, t: Task, statuse
   };
 }
 
+/**
+ * A transaction that may add a next task. When someone else added it a moment ago, the rules refuse ours outright
+ * instead of asking for another try, so look again: by then there is nothing left to add.
+ */
+export async function transact<T>(work: (tx: Transaction) => Promise<T>, tries = 3): Promise<T> {
+  try { return await runTransaction(db, work); } catch (e) {
+    if ((e as { code?: string }).code !== "permission-denied" || tries <= 1) throw e;
+    await new Promise((r) => setTimeout(r, 150));
+    return transact(work, tries - 1);
+  }
+}
+
 /** Changes the status of a task that repeats, or did. Resolves to the due day of the next one if that was added. */
 export async function saveRepeatingStatus(wid: string, task: Task, status: Status, extra: Partial<Task>, note?: string): Promise<Day | null> {
   const target = ref(wid, "tasks", task.id);
@@ -53,7 +65,7 @@ export async function saveRepeatingStatus(wid: string, task: Task, status: Statu
     finishing ? null : getDoc(ref(wid, "tasks", nextId(task.id))).catch(() => null),
   ]);
   const nextSubs = next?.exists() ? await subtasksOf(wid, next.id) : [];
-  return runTransaction(db, async (tx) => {
+  return transact(async (tx) => {
     const fresh = fromSnap<Task>(await tx.get(target));
     const add = finishing ? await prepareNext(tx, wid, fresh, statuses, subs.map((d) => fromSnap<Task>(d))) : null;
     const undo = next?.exists() && fresh.completedAt && !fresh.recurrence ? await untouched(tx, [next.ref, ...nextSubs.map((d) => d.ref)]) : null;

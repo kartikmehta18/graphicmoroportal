@@ -1,12 +1,13 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { Building2, CircleUserRound, ListPlus, Trash2, Users } from "lucide-react";
+import { Bell, Building2, CircleUserRound, ListPlus, Trash2, Users } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Tabs } from "@/components/ui/controls";
 import { setParam } from "@/lib/nav";
 import { useWorkspace } from "@/lib/workspace-context";
 import { FieldsTab } from "@/features/fields/field-manager";
 import { DangerTab } from "./danger-tab";
+import { NotificationsTab } from "./notifications-tab";
 import { PeopleTab } from "./people-tab";
 import { ProfileTab } from "./profile-tab";
 import { WorkspaceTab } from "./workspace-tab";
@@ -16,6 +17,7 @@ const TABS = [
   { id: "people", label: "People", icon: Users, body: PeopleTab },
   { id: "fields", label: "Custom fields", icon: ListPlus, body: FieldsTab },
   { id: "me", label: "My profile", icon: CircleUserRound, body: ProfileTab },
+  { id: "notifications", label: "Notifications", icon: Bell, body: NotificationsTab },
   { id: "danger", label: "Danger zone", icon: Trash2, body: DangerTab },
 ] as const;
 

@@ -47,7 +47,7 @@ try {
       ["b", "Book the photographer", { client: "acme", budget: 90000, lead: ["gone-person"] }],
       ["c", "Collect product shots", { client: "removed-option", budget: "not a number", channels: "wrong", deletedField: 5, brief: "javascript:alert(1)" }],
       ["d", "Edit the launch video", { budget: -50.5, note: "Colour pass first" }, { statusId: "doing" }],
-      ["e", "Find a studio", { budget: 300 }, { parentId: "a" }],
+      ["e", "Find a studio", { budget: 300, approved: true }, { parentId: "a" }],
     ].entries()) await put("tasks", tid, { ...base, title, custom, order: 1000 * (i + 1), ...more });
   };
 
@@ -177,7 +177,7 @@ try {
     await row("Collect product shots").getByRole("button", { name: "Client: none" }).waitFor();
     await row("Collect product shots").getByRole("button", { name: "Channels: none" }).waitFor();
     check(await p.locator('a[href^="javascript"]').count() === 0, "no script links");
-    await snap("list");
+    await snap("list"); await p.locator(".overflow-auto").first().evaluate((el) => { el.scrollLeft = 400; }); await snap("list-scrolled"); await p.locator(".overflow-auto").first().evaluate((el) => { el.scrollLeft = 0; });
     await row("Collect product shots").getByLabel("Budget").fill("450"); await p.keyboard.press("Enter");
     await row("Collect product shots").getByRole("button", { name: "Client: none" }).click();
     await p.getByRole("menuitem", { name: "Cobalt" }).click();
@@ -252,8 +252,9 @@ try {
 
   if (part === "rules") {
     await seedAll();
-    const { spaceId: other, listId: target } = { spaceId: "other", listId: "target" };
-    await put("spaces", other, { ...space, id: null, name: "Events", order: Date.now() });
+    const [other, target] = ["other", "target"];
+    const { statuses, color, createdAt } = space;
+    await put("spaces", other, { statuses, color, createdAt, name: "Events", order: Date.now(), createdBy: uid });
     await put("lists", target, { spaceId: other, folderId: null, name: "Venues", description: "", order: Date.now(), createdBy: uid });
     at("duplicate keeps the values");
     await p.goto(`${BASE}/w/${wid}/l/${first.id}?task=a`);
@@ -267,6 +268,7 @@ try {
     await p.getByRole("dialog", { name: "Move to another list" }).getByLabel("List").selectOption(target);
     await p.getByRole("button", { name: "Move task" }).click();
     await until("moved", async () => { const t = await task("Draft the brief"); return t.spaceId === other && !("approved" in t.custom) && t.custom.budget === 1200 && t.custom.client === "borealis"; });
+    check((await list("tasks")).some((t) => t.id === "e" && t.spaceId === other && !("approved" in t.custom) && t.custom.budget === 300), "the subtask to move the same way");
     const s = p.getByRole("region", { name: "Custom fields" });
     await s.getByLabel("Budget").waitFor();
     check(await s.getByRole("checkbox", { name: "Approved" }).count() === 0, "no field from the old space");
@@ -290,7 +292,7 @@ try {
     await ben.goto(`${BASE}/w/${wid}/settings?tab=fields`);
     await ben.getByRole("button", { name: "Edit Permit" }).waitFor();
     check(await ben.getByRole("button", { name: "Edit Budget" }).count() === 0, "no edit button for Ben");
-    await ben.getByText("Only Asha Rao or an admin can change this field.").first().waitFor();
+    await ben.getByText("Made by Asha Rao").first().waitFor();
     await snap("read-only", ben);
     await ben.getByRole("button", { name: "Edit Permit" }).click();
     await ben.getByLabel("Name", { exact: true }).fill("Permit number");

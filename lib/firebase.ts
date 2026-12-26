@@ -22,8 +22,9 @@ export const auth = getAuth(app);
 export const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
 
 if (fresh && usingEmulators) {
-  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  const [host, port] = (process.env.NEXT_PUBLIC_TEST_DB_ADDRESS || "127.0.0.1:8080").split(":");
+  connectAuthEmulator(auth, `http://${process.env.NEXT_PUBLIC_TEST_LOGIN_ADDRESS || "127.0.0.1:9099"}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, host, Number(port));
 }
 
 export async function startAnalytics() {

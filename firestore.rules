@@ -300,14 +300,43 @@ service cloud.firestore {
             && d.keys().hasOnly(['name', 'widgets', 'createdBy', 'createdAt']);
         }
         function validBoard(b) { return name(b.name, 200) && b.keys().hasOnly(['name', 'createdBy', 'createdAt', 'updatedAt']); }
+        // The public page shows forms to strangers; lib/server/forms.ts also checks every question before it does.
+        function validForm(f) {
+          return name(f.title, 120) && text(f.description, 3000) && text(f.thanks, 1000) && name(f.listId, 100) && name(f.spaceId, 100)
+            && f.questions is list && f.questions.size() > 0 && f.questions.size() <= 40 && f.assigneeIds is list && f.assigneeIds.size() <= 100
+            && f.open is bool && when(f.createdAt)
+            && f.keys().hasOnly(['title', 'description', 'thanks', 'listId', 'spaceId', 'questions', 'assigneeIds', 'open', 'createdBy', 'createdAt']);
+        }
+        function validGoal(g) {
+          return name(g.name, 120) && text(g.description, 5000) && g.ownerIds is list && g.ownerIds.size() <= 100
+            && (g.startDate == null || day(g.startDate)) && (g.dueDate == null || day(g.dueDate))
+            && text(g.color, 40) && g.targets is list && g.targets.size() <= 50 && g.archived is bool && when(g.createdAt)
+            && g.get('history', []) is list && g.get('history', []).size() <= 60
+            && g.keys().hasOnly(['name', 'description', 'ownerIds', 'startDate', 'dueDate', 'color', 'targets', 'history', 'archived', 'createdBy', 'createdAt']);
+        }
+        // lib/automation/engine.ts skips automations whose steps are damaged; this keeps the outside in shape.
+        function validAutomation(a) {
+          return name(a.name, 80) && a.enabled is bool && name(a.spaceId, 100) && (a.listId == null || name(a.listId, 100))
+            && a.trigger is map && a.trigger.type in ['created', 'status', 'assigned', 'priority', 'due']
+            && (a.trigger.type != 'due' || (a.trigger.offsetDays is int && a.trigger.offsetDays >= -365 && a.trigger.offsetDays <= 365))
+            && a.conditions is list && a.conditions.size() <= 5 && a.actions is list && a.actions.size() > 0 && a.actions.size() <= 10
+            && a.keys().hasOnly(['name', 'enabled', 'spaceId', 'listId', 'trigger', 'conditions', 'actions', 'createdBy', 'createdAt']);
+        }
+        function validTemplate(t) {
+          return name(t.name, 80) && text(t.description, 300) && t.kind in ['task', 'list']
+            && t.tasks is list && t.tasks.size() > 0 && t.tasks.size() <= 200
+            && t.keys().hasOnly(['name', 'description', 'kind', 'tasks', 'createdBy', 'createdAt']);
+        }
+        function validWork(d) { return (tool != 'automations' || validAutomation(d)) && (tool != 'templates' || validTemplate(d)); }
+        function validFormOrGoal(d) { return (tool != 'forms' || validForm(d)) && (tool != 'goals' || validGoal(d)); }
         function validCanvas(d) { return (tool != 'dashboards' || validDashboard(d)) && (tool != 'boards' || validBoard(d)); }
         allow read: if (shared() || controlled()) && isMember(wid);
         allow create: if (shared() || controlled()) && isMember(wid) && request.resource.data.createdBy == uid()
-          && validCanvas(request.resource.data)
+          && validCanvas(request.resource.data) && validFormOrGoal(request.resource.data) && validWork(request.resource.data)
           && (tool != 'fields' || validField(request.resource.data));
         allow update: if (shared() || controlled()) && isMember(wid)
           && request.resource.data.createdBy == resource.data.createdBy
-          && validCanvas(request.resource.data)
+          && validCanvas(request.resource.data) && validFormOrGoal(request.resource.data) && validWork(request.resource.data)
           && (tool != 'fields' || validField(request.resource.data))
           && (shared() || resource.data.createdBy == uid() || isAdmin(wid));
         allow delete: if (shared() || controlled()) && isMember(wid)

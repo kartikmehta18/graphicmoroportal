@@ -113,7 +113,7 @@ try {
   check((await send("n3")).body.sent, "second mention sent");
   const mentions = (await outbox(mail("ben"))).filter((m) => m.key.startsWith("mention/"));
   check(mentions.length === 2 && mentions.every((m) => !m.html.includes("<script>") && !m.html.includes("bad.example")), "mention emails are escaped and link home");
-  await ben.goto(settings("me"));
+  await ben.goto(settings("notifications"));
   await ben.getByRole("switch", { name: /mentions me/ }).click();
   await ben.locator('[role=switch][aria-label*="mentions me"][aria-checked=false]').waitFor();
   await notify("n4");
@@ -131,8 +131,10 @@ try {
   await asha.getByLabel("Job title").fill("Studio lead");
   await asha.getByRole("button", { name: "Save profile" }).click();
   await asha.getByText("Profile saved").waitFor();
+  await asha.goto(settings("notifications"));
   await asha.getByRole("switch", { name: /Daily digest/ }).click();
   await asha.locator('[role=switch][aria-label*="Daily digest"][aria-checked=false]').waitFor();
+  await asha.goto(settings("me"));
   await snap(asha, "profile");
   await asha.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark", pressed: false }).click();
   await asha.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark", pressed: true }).waitFor();
@@ -161,7 +163,7 @@ try {
 
   const phone = await person("Asha Rao", mail("asha"), { width: 390, height: 844 });
   await phone.signIn();
-  for (const tab of ["people", "me", "workspace", "danger"]) {
+  for (const tab of ["people", "me", "notifications", "workspace", "danger"]) {
     await phone.goto(settings(tab));
     await phone.getByRole("heading", { level: 2 }).first().waitFor();
     await phone.waitForTimeout(500);

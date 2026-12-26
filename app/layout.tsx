@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { TestDbLabel } from "@/components/test-db-label";
 import { Toaster } from "@/components/ui/toast";
 import { AuthProvider } from "@/lib/auth-context";
 import { APP_NAME } from "@/lib/constants";
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <AuthProvider>{children}</AuthProvider>
         <Toaster />
+        <TestDbLabel />
       </body>
     </html>
   );
