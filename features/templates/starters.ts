@@ -11,7 +11,7 @@ export const STARTERS: (TemplateContent & { id: string })[] = [
   {
     id: "starter-reel", kind: "task", name: "Reel edit", description: "One short vertical video, from footage to approval.",
     tasks: [task("Edit reel", 4, {
-      description: "**Client:**\n**Goal of this reel:**\n**Footage link:**", tags: ["reel"], estimateMinutes: 300,
+      description: "Client:\nGoal of this reel:\nFootage link:", tags: ["reel"], estimateMinutes: 300,
       checklist: ["Hook lands in the first two seconds", "Captions checked for spelling", "Music is cleared for business use", "Text stays inside the safe area", "Cover image picked"],
       subtasks: [["Pick the best takes", 1], ["Rough cut", 2], ["Sound, captions and color", 3], ["Send for approval", 4]],
     })],

@@ -179,6 +179,7 @@ try {
     await panel.getByLabel("Edit comment").fill("Second one, clearer");
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await part("Activity").getByText(/, edited/).waitFor();
+    await panel.getByLabel("Edit comment").waitFor({ state: "detached" }); // "edited" shows before the save finishes
     await part("Activity").getByRole("button", { name: "Options for your comment" }).last().click();
     await asha.getByRole("menuitem", { name: "Delete" }).click();
     await asha.getByRole("button", { name: "Delete comment" }).click();

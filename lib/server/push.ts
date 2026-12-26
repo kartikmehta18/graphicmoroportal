@@ -201,10 +201,11 @@ export async function pushChatMessage(db: Firestore, uid: string, at: { workspac
 }
 
 /** To one of the person's own browsers, whatever their choices are. */
-export async function pushTest(db: Firestore, uid: string, deviceId: string, client?: PushClient) {
+export async function pushTest(db: Firestore, uid: string, deviceId: string, workspaceId: string, client?: PushClient) {
   const target = (await targetsOf(db, [uid])).find((t) => t.ref.id === deviceId);
   if (!target) throw new ApiError(404, "This browser is not registered any more. Turn notifications off and on again.");
-  const sent = await deliver(db, [target], { title: "Notifications work", body: "This is what a notification from GM Updates looks like.", url: "/start", tag: `test-${Date.now()}` }, client);
+  // Not a link to the settings page: nothing pops up about the page someone is looking at.
+  const sent = await deliver(db, [target], { title: "Notifications work", body: "This is what a notification from GM Updates looks like.", url: `/w/${workspaceId}/inbox`, tag: `test-${Date.now()}` }, client);
   if (!sent) throw new ApiError(410, "This browser’s registration has expired. Turn notifications off and on again.");
 }
 

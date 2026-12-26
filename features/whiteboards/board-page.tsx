@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Download, Keyboard, ListTree, MoreHorizontal, Pencil, PenTool, Trash2 } from "lucide-react";
@@ -68,6 +68,10 @@ export function BoardPage({ id }: { id: string }) {
       return [tid, { title: t.title, status: s.name, color: s.color, kind: s.kind, late: !done && !!t.dueDate && t.dueDate < day, gone: false, meta: `${t.dueDate && !done ? `, due ${dayLabel(t.dueDate)}` : ""}${who ? `, ${who}` : ""}` }];
     }));
   }, [linked, tasks, statusOf, isDone, person, day]);
+
+  // Focus falls to the page when a focused button goes away with the selection. Shortcuts need it on the canvas.
+  const quiet = !!view && !editing && !dlg && !picked.some((x) => byId.has(x));
+  useEffect(() => { if (quiet && document.activeElement === document.body) wrap.current?.querySelector<HTMLElement>("[data-canvas]")?.focus({ preventScroll: true }); }, [quiet]);
 
   const crumb = <Link href={href("whiteboards")} className="hover:underline">Whiteboards</Link>;
   if (board.error) return <><PageHeader title="Whiteboard" eyebrow={crumb} /><div className="p-6"><ErrorNote>This whiteboard did not load. Check your connection, then reload.</ErrorNote></div></>;
@@ -142,6 +146,7 @@ export function BoardPage({ id }: { id: string }) {
     const [a, b] = chosen;
     const ends: Ends = [center(a).x, center(a).y, center(b).x, center(b).y];
     place({ type: "arrow", ...arrowFields(ends), text: "", fromId: a.id, toId: b.id, taskId: null }, newItemId(wid, id));
+    focusCanvas();
   };
   const edit = (i: BoardItem) => {
     if (i.type === "pen") return;
@@ -245,7 +250,7 @@ export function BoardPage({ id }: { id: string }) {
       <p className="sr-only" aria-live="polite">{said}</p>
       <div className="relative min-h-0 flex-1">
         <div ref={wrap} className={cn("absolute inset-0", list && "sm:right-80")} onKeyDown={onKeyDown} onKeyUp={(e) => { if (e.key === " ") setPanning(false); }} onBlur={() => setPanning(false)} onCopy={onCopy} onCut={onCopy} onPaste={onPaste}>
-          <Canvas board={board} theme={theme} cards={cards} view={view ?? { x: 0, y: 0, k: 1 }} setView={(change) => setView((v) => v && change(v))} onSize={setSize} tool={tool} panning={panning}
+          <Canvas board={board} theme={theme} cards={cards} penColor={colors.other} view={view ?? { x: 0, y: 0, k: 1 }} setView={(change) => setView((v) => v && change(v))} onSize={setSize} tool={tool} panning={panning}
             selected={selected} select={select} editing={editing?.id ?? null} edit={(x) => edit(byId.get(x)!)} place={place} openTask={openTask}>
             {current && view && (
               <TextEditor key={current.id} item={{ ...current, text: editing.text }} ends={current.type === "arrow" ? endsOf(current, byId) : undefined} view={view} theme={theme}
@@ -279,6 +284,7 @@ export function BoardPage({ id }: { id: string }) {
         toast("Task created", { action: { label: "Open", run: () => openTask(taskId) } });
         if (from) board.commit({ [from.id]: { type: "task", taskId, w: Math.max(from.w, SIZE.task.w), h: SIZE.task.h } });
         else placeAtMiddle("task", { taskId });
+        requestAnimationFrame(focusCanvas);
       }} />}
       {dlg?.kind === "rename" && <NameDialog title="Rename whiteboard" initial={meta.name} submitLabel="Save" onClose={() => setDlg(null)} onSubmit={(name) => renameBoard(wid, id, name)} />}
       {dlg?.kind === "delete" && <ConfirmDialog title={`Delete ${meta.name}?`} confirmLabel="Delete whiteboard" onClose={() => setDlg(null)} onConfirm={async () => { await deleteBoard(wid, id); router.push(href("whiteboards")); }}>This deletes the board and everything drawn on it for everyone. Tasks linked from it stay. It can’t be undone.</ConfirmDialog>}

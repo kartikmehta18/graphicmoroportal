@@ -130,7 +130,7 @@ export function FormBuilder({ form }: { form: Form }) {
                     </div>
                   </div>
                   <Field label="Thank-you text" hint="Shown after someone sends their answers.">{(p) => <Textarea {...p} rows={2} maxLength={LIMITS.thanks} value={v.thanks} onChange={(e) => set({ thanks: e.target.value })} />}</Field>
-                  <p className="text-[13px] text-ink-2">Every task gets the tag <Tag id={form.id} />, so you can filter the list by it. The Answers tab uses the same tag.</p>
+                  <p className="text-[13px] text-ink-2">Every task gets the tag <Tag id={form.id} />, so you can filter the list by it. The Answers tab uses the same tag. Automations for new tasks don’t run on form answers.</p>
                 </section>
               </fieldset>
             </div>

@@ -13,13 +13,27 @@ function safeUrl(v) {
   }
 }
 const windows = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
-const pathOf = (client) => { const u = new URL(client.url); return u.pathname + u.search; };
+const inApp = (client) => new URL(client.url).pathname.startsWith("/w/");
+
+/** Asks an open page something and waits a moment for the answer. Null when nobody there is listening. */
+const ask = (client, message, ms) => new Promise((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  const timer = setTimeout(() => resolve(null), ms);
+  port1.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
+  client.postMessage(message, [port2]);
+});
+/** The page says where it is: some browsers only tell the worker which address a tab was opened with. */
+async function isReading(client, url) {
+  if (client.visibilityState !== "visible" || !inApp(client)) return false;
+  const at = await ask(client, { type: "gm-where" }, 500);
+  return !!at?.focused && at.path === url;
+}
 
 async function show(data) {
   const url = safeUrl(data?.url);
   const tag = text(data?.tag, 200);
-  const reading = (await windows()).some((c) => c.focused && c.visibilityState === "visible" && pathOf(c) === url);
-  if (reading) return;
+  const tabs = await windows();
+  if ((await Promise.all(tabs.map((c) => isReading(c, url)))).includes(true)) return;
   await self.registration.showNotification(text(data?.title, 200) || "GM Updates", {
     body: text(data?.body, 500), icon: "/icon-192.png", data: { url },
     // One line per chat, with a new sound for each message. Any other event is only ever shown once.
@@ -27,20 +41,14 @@ async function show(data) {
   });
 }
 
-/** Asks an open tab to go to the page itself, so half-written text in it is not lost to a reload. */
-const ask = (client, url) => new Promise((resolve) => {
-  const { port1, port2 } = new MessageChannel();
-  const timer = setTimeout(() => resolve(false), 1000);
-  port1.onmessage = () => { clearTimeout(timer); resolve(true); };
-  client.postMessage({ type: "gm-open", url }, [port2]);
-});
 async function open(url) {
-  const tabs = (await windows()).filter((c) => pathOf(c) === url || new URL(c.url).pathname.startsWith("/w/"));
-  const rank = (c) => (pathOf(c) === url ? 0 : c.focused ? 1 : c.visibilityState === "visible" ? 2 : 3);
+  const tabs = (await windows()).filter(inApp);
+  const rank = (c) => (c.focused ? 0 : c.visibilityState === "visible" ? 1 : 2);
   const tab = tabs.sort((a, b) => rank(a) - rank(b))[0];
   if (!tab) return self.clients.openWindow(url);
   const front = await tab.focus().catch(() => tab);
-  if (pathOf(tab) === url || (await ask(front, url))) return;
+  // The page goes there itself, so half-written text in it is not lost to a reload.
+  if (await ask(front, { type: "gm-open", url }, 1000)) return;
   await front.navigate(url).catch(() => self.clients.openWindow(url));
 }
 

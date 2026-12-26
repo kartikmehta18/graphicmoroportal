@@ -26,7 +26,7 @@ export function Toolbar({ tool, onTool, onTask, onNewTask }: { tool: Tool; onToo
       {TOOLS.map(({ id, key, label, icon }) => (
         <IconButton key={id} icon={icon} label={`${label} (${key})`} aria-pressed={tool === id} active={tool === id} className={cn("size-9", tool === id && "bg-sun! text-[#2b1b00]!")} onClick={(e) => onTool(id, e.detail === 0)} />
       ))}
-      <Popover label="Add a task" className="w-80" trigger={(p) => <IconButton icon={SquareCheckBig} label="Task (K)" data-task-tool className="size-9" {...p} />}><TaskSearch onPick={onTask} onNew={onNewTask} /></Popover>
+      <Popover label="Add a task" className="w-80" wrapperClassName="shrink-0" trigger={(p) => <IconButton icon={SquareCheckBig} label="Task (K)" data-task-tool className="size-9" {...p} />}><TaskSearch onPick={onTask} onNew={onNewTask} /></Popover>
     </div>
   );
 }
@@ -78,12 +78,12 @@ export function SelectionBar({ items, theme, act }: { items: BoardItem[]; theme:
     <div role="toolbar" aria-label={items.length === 1 ? "Selected item" : `${items.length} selected items`} className={cn(BAR, "top-3 left-1/2 max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto")}>
       {items.length > 1 && <span className="shrink-0 px-2 text-[13px] text-ink-2">{items.length} selected</span>}
       {colored.length > 0 && (
-        <Popover label="Color" className="min-w-0" trigger={(p) => <button type="button" {...p} aria-label={`Color: ${TONES.find((t) => t.id === color)?.label ?? "mixed"}`} title="Color" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-sunken"><span className="size-5 rounded-full border-2" style={tone ? { background: tone.fill, borderColor: tone.line } : { borderColor: "var(--ink-3)" }} /></button>}>
+        <Popover label="Color" className="min-w-0" wrapperClassName="shrink-0" trigger={(p) => <button type="button" {...p} aria-label={`Color: ${TONES.find((t) => t.id === color)?.label ?? "mixed"}`} title="Color" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-sunken"><span className="size-5 rounded-full border-2" style={tone ? { background: tone.fill, borderColor: tone.line } : { borderColor: "var(--ink-3)" }} /></button>}>
           <ColorList theme={theme} value={color} onPick={act.color} />
         </Popover>
       )}
       {texts.length > 0 && texts.length === items.length && (
-        <Popover label="Text size" role="menu" trigger={(p) => <IconButton icon={Type} label="Text size" {...p} />}>
+        <Popover label="Text size" role="menu" wrapperClassName="shrink-0" trigger={(p) => <IconButton icon={Type} label="Text size" {...p} />}>
           {TEXT_SIZES.map((s) => <MenuItem key={s.size} selected={texts.every((t) => textSize(t) === s.size)} onSelect={() => act.textSize(s.size)}>{s.label}</MenuItem>)}
         </Popover>
       )}

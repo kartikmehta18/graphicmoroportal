@@ -162,7 +162,7 @@ function Header({ channel, joined }: { channel: Channel; joined: boolean }) {
         </ConfirmDialog>
       )}
       {dlg === "delete" && (
-        <ConfirmDialog title={`Delete #${channel.name}?`} confirmLabel="Delete channel" onClose={close} onConfirm={() => { router.replace(href("chat")); return attempt(deleteChannel(wid, channel.id)); }}>
+        <ConfirmDialog title={`Delete #${channel.name}?`} confirmLabel="Delete channel" onClose={close} onConfirm={async () => { if (await attempt(deleteChannel(wid, channel.id).then(() => true), "The channel was not deleted. Check your connection and try again.")) router.replace(href("chat")); /* later, or Chat reopens it as the latest one */ }}>
           The channel and all its messages disappear for everyone. This can’t be undone.
         </ConfirmDialog>
       )}

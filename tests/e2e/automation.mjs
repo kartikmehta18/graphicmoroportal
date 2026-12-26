@@ -1,4 +1,4 @@
-// Repeating tasks, templates and automations. node tests/e2e/automation.mjs <repeat|templates|automations|people> [screenshot folder]
+// Repeating tasks, templates and automations. node tests/e2e/automation.mjs <repeat|templates|automations> [screenshot folder]
 import { launch, newWorkspace, stamp, BASE } from "./helpers.mjs";
 const [part = "repeat", shot] = process.argv.slice(2);
 const { browser, person, problems } = await launch();
@@ -43,15 +43,18 @@ async function repeat(page) {
   await page.getByText("Repeats: Every week on").first().waitFor({ state: "attached" });
   // Finish, undo, finish: one next task each time.
   const rows = () => page.getByRole("button", { name: "Send weekly report", exact: true }).count();
-  await page.getByRole("checkbox", { name: "Complete Send weekly report" }).first().click();
+  const finish = async () => { await page.getByRole("button", { name: "Status: To do" }).first().click(); await page.getByRole("menuitem", { name: "Done" }).click(); };
+  await finish();
   await page.getByText(/repeats. The next one is due/).waitFor();
   await snap(page, "repeat-done");
-  await page.getByRole("button", { name: "Undo" }).last().click();
+  await page.getByRole("button", { name: /Done/ }).first().click();
+  await page.getByRole("button", { name: "Status: Done" }).first().click();
+  await page.getByRole("menuitem", { name: "To do" }).click();
   await page.waitForTimeout(1500);
-  must((await rows()) === 1, `after undo there are ${await rows()} rows`);
-  await page.getByRole("checkbox", { name: "Complete Send weekly report" }).first().click();
+  must((await rows()) === 1, `after reopening there are ${await rows()} rows`);
+  await finish();
   await page.waitForTimeout(1500);
-  must((await rows()) === 1, `after finishing again there are ${await rows()} open rows`);
+  must((await rows()) === 2, `after finishing again there are ${await rows()} rows`);
   await page.getByRole("button", { name: "Board" }).click();
   await page.waitForTimeout(800);
   must((await rows()) === 2, `the board shows ${await rows()} cards, not the old and the new one`);
@@ -164,14 +167,15 @@ async function automations(page) {
   await page.getByText("Follow up (copy)", { exact: true }).waitFor({ state: "detached" });
   // Finish the task and see it act.
   await firstList(page);
-  await page.getByRole("checkbox", { name: "Complete Cut the trailer" }).click();
+  await page.getByRole("button", { name: "Status: To do" }).first().click();
+  await page.getByRole("menuitem", { name: "Done" }).click();
+  await page.waitForTimeout(2500); // automations run in this page, right after the change
   await page.goto(`${BASE}/w/${wid}/chat`);
   await page.getByRole("link", { name: /general/ }).first().click();
   await page.getByText("This one is done.").first().waitFor();
   await page.getByText("Sent by the automation “Finished work”.").first().waitFor();
   await snap(page, "auto-chat");
   await page.getByRole("link", { name: "Cut the trailer" }).waitFor();
-  // Its status is gone: the page says so.
   await page.goto(`${BASE}/w/${wid}/automations`);
   await page.getByText("Follow up", { exact: true }).waitFor();
   await dark(page); await snap(page, "auto-list-dark"); await phone(page); await snap(page, "auto-list-phone-dark"); must(await fixed(page), "the page is wider than a phone"); await dark(page, false); await snap(page, "auto-list-phone");

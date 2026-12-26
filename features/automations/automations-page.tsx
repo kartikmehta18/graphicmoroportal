@@ -88,7 +88,7 @@ export function AutomationsPage() {
                 </ul>
               </section>
             ))}
-            <p className="max-w-prose text-[13px] text-ink-3">Automations act in the name of the person whose change set them off, and what they write says so. They skip subtasks, and one automation never sets off another. You are not notified about your own changes.</p>
+            <p className="max-w-prose text-[13px] text-ink-3">Automations run right after a change, in the browser and the name of the person who made it. Those about due dates act in the name of whoever made the automation. What they write always names the automation. They skip subtasks, and one automation never sets off another. You are not notified about your own changes.</p>
           </div>
         )}
       </div>

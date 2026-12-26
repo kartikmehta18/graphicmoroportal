@@ -62,7 +62,7 @@ export function NotificationsTab() {
 }
 
 function ThisBrowser() {
-  const { uid } = useWorkspace();
+  const { uid, wid } = useWorkspace();
   const push = usePush();
   const [testing, setTesting] = useState(false);
   const blocked = push.support === "ok" && push.permission === "denied";
@@ -85,8 +85,8 @@ function ThisBrowser() {
     setTesting(true);
     // The error from the server says what to fix, so it is shown as it is.
     const failure = await (async () => {
-      if (push.via === "push" || usingEmulators) await callApi("/api/push/test", { deviceId: deviceId() });
-      if (push.via === "tab") await showLocal({ title: "Notifications work", body: "This is what a notification from GM Updates looks like.", url: "/start", tag: `test-${Date.now()}` });
+      if (push.via === "push" || usingEmulators) await callApi("/api/push/test", { deviceId: deviceId(), workspaceId: wid });
+      if (push.via === "tab") await showLocal({ title: "Notifications work", body: "This is what a notification from GM Updates looks like.", url: `/w/${wid}/inbox`, tag: `test-${Date.now()}` });
     })().then(() => null, (e: unknown) => (e instanceof Error ? e.message : "The test was not sent."));
     setTesting(false);
     toast(failure ?? "Test sent. Nothing there? Check that Windows and your browser allow notifications.", failure ? { tone: "error" } : {});

@@ -1,6 +1,8 @@
 // Browser notifications between two people, against the local emulators. Nothing is sent to Google: pushes land in devOutbox.
+// node tests/e2e/notifications.mjs [screenshot folder] [1 | 2]    1: turning on, updates, chat. 2: posts, choices, the service worker, signing out.
 import { BASE, launch, newWorkspace, stamp } from "./helpers.mjs";
 const shot = process.argv[2];
+const part = process.argv[3];
 const { browser, person, problems } = await launch();
 const id = stamp();
 const mail = (n) => `${n}.${id}@example.com`;
@@ -45,6 +47,8 @@ async function answerAllow(page) {
   await page.exposeFunction("pressAllow", () => page.context().grantPermissions(["notifications"]));
   await page.evaluate(() => { Notification.requestPermission = async () => { window.asked = (window.asked ?? 0) + 1; await window.pressAllow(); return "granted"; }; });
 }
+const fields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? { stringValue: v } : v === null ? { nullValue: null } : Array.isArray(v) ? { arrayValue: { values: v.map((x) => ({ stringValue: x })) } } : typeof v === "number" ? { integerValue: v } : { mapValue: { fields: fields(v) } }]));
+const patch = (path, data) => fetch(`${FS}/${path}?${Object.keys(data).map((k) => `updateMask.fieldPaths=${k}`).join("&")}`, { method: "PATCH", headers: owner, body: JSON.stringify({ fields: fields(data) }) });
 const bar = (page) => page.getByRole("region", { name: "Turn on notifications" });
 
 try {
@@ -53,6 +57,17 @@ try {
   const go = (page, path) => page.goto(`${BASE}/w/${wid}/${path}`);
   const settings = "settings?tab=notifications";
 
+  const ben = await person("Ben Ortiz", mail("ben"));
+  await ben.signIn();
+  await ben.getByLabel("Workspace name").waitFor();
+  const [ashaId, benId] = [await uidOf(asha), await uidOf(ben)];
+  await patch(`workspaces/${wid}`, { memberIds: [ashaId, benId], roles: { [ashaId]: "owner", [benId]: "member" } });
+  await patch(`workspaces/${wid}/members/${benId}`, { name: "Ben Ortiz", email: mail("ben"), title: "", photoURL: null, joinedAt: 1 });
+  const channelId = (await (await fetch(`${FS}/workspaces/${wid}/channels`, { headers: owner })).json()).documents[0].name.split("/").pop();
+  await patch(`workspaces/${wid}/channels/${channelId}`, { memberIds: [ashaId, benId] });
+  const say = async (text) => { await asha.locator("main textarea").first().fill(text); await asha.keyboard.press("Enter"); await asha.locator("main").getByText(text).first().waitFor(); };
+
+  if (part !== "2") {
   console.log("  permission at first:", await asha.evaluate(() => Notification.permission));
   await bar(asha).waitFor();
   await snap(asha, "bar");
@@ -67,24 +82,13 @@ try {
   await bar(asha).waitFor();
   step("bar appears, Not now hides it, and it is back after 14 days");
 
-  await go(asha, "settings?tab=people");
-  await asha.getByLabel("Email addresses").fill(mail("ben"));
-  await asha.getByRole("button", { name: "Send invitations" }).click();
-  await asha.getByText(/Invitation emailed to/).waitFor();
-  const ben = await person("Ben Ortiz", mail("ben"));
-  await ben.goto(`${BASE}/join/${wid}`);
-  await ben.getByLabel("Test name").fill("Ben Ortiz");
-  await ben.getByLabel("Test email").fill(mail("ben"));
-  await ben.getByRole("button", { name: "Sign in as test user" }).click();
-  await ben.getByRole("button", { name: "Join workspace" }).click();
-  await ben.waitForURL(/\/today/);
+  await go(ben, "today");
   await bar(ben).waitFor();
   await answerAllow(ben);
   check(!(await ben.evaluate(() => window.asked)), "the browser is not asked before the click");
   await bar(ben).getByRole("button", { name: "Turn on" }).click();
   await ben.getByText("Notifications are on").waitFor();
   await bar(ben).waitFor({ state: "detached" });
-  const benId = await uidOf(ben);
   await eventually("Ben's browser is registered", async () => (await (await fetch(`${FS}/users/${benId}/devices`, { headers: owner })).json()).documents?.length === 1);
   await go(ben, settings);
   await ben.getByText("On while the app is open").waitFor();
@@ -124,22 +128,19 @@ try {
   await asha.getByText("Changes saved").waitFor();
   await asha.waitForTimeout(1500);
   check((await updates()).length === 1, "an edit is not news");
-  check((await pushes(await uidOf(asha))).length === 0, "nobody is told about their own update");
+  check((await pushes(ashaId)).length === 0, "nobody is told about their own update");
   step("update: one inbox item and one push for Ben, none for an edit");
 
-  await go(asha, "chat");
-  await asha.getByRole("link", { name: /general/ }).first().click();
-  await asha.waitForURL(/\/chat\/[\w-]+/);
-  const channelId = new URL(asha.url()).pathname.split("/").pop();
-  // Ben joins #general, so messages there concern him.
-  await fetch(`${FS}/workspaces/${wid}/channels/${channelId}?updateMask.fieldPaths=memberIds`, { method: "PATCH", headers: owner, body: JSON.stringify({ fields: { memberIds: { arrayValue: { values: [await uidOf(asha), benId].map((stringValue) => ({ stringValue })) } } } }) });
-  const say = async (text) => { await asha.locator("main textarea").first().fill(text); await asha.keyboard.press("Enter"); await asha.locator("main").getByText(text).first().waitFor(); };
-  await asha.waitForTimeout(1000);
+  await go(asha, `chat/${channelId}`);
+  await asha.locator("main textarea").first().waitFor();
   await say("Lunch at one?");
   const chat = await eventually("chat push", async () => (await pushes(benId)).find((p) => p.body === "Lunch at one?"));
   check(chat.title === "Asha Rao in #general" && chat.url === `/w/${wid}/chat/${channelId}`, `chat push, got ${JSON.stringify(chat)}`);
   step("chat message pushed to Ben");
 
+  }
+  if (part !== "1") {
+  if (part) { await ben.context().grantPermissions(["notifications"]); await go(ben, settings); await ben.getByText("On while the app is open").waitFor(); await watchWorker(ben); step("Ben allowed notifications before, so this browser is registered without asking"); }
   await go(asha, "planner");
   await asha.getByRole("button", { name: /New post/ }).first().click();
   const dialog = asha.getByRole("dialog");
@@ -212,13 +213,15 @@ try {
   check(await ben.evaluate(() => window.sameTab === true), "the page was not reloaded");
   step("a click opens the post in the open tab, without a reload");
   skipped.push("how the system draws a notification, and a real mouse click on it: headless Chrome does neither");
-  const focused = await ben.evaluate(() => document.hasFocus() && document.visibilityState === "visible");
+  check(await ben.evaluate(() => document.hasFocus() && document.visibilityState === "visible"), "Ben is looking at the post");
   await shown();
   await deliver({ title: "You are here", body: "", url: `/w/${wid}/planner?post=${postId}`, tag: "event-4" });
   await ben.waitForTimeout(1000);
-  const here = await shown();
-  if (focused && !here.length) step("nothing pops up about the page you are looking at");
-  else skipped.push(`no notification for the page being read: focused=${focused}, shown=${here.length}`);
+  check(!(await shown()).length, "nothing pops up about the page being read");
+  await deliver({ title: "Elsewhere", body: "", url: `/w/${wid}/inbox`, tag: "event-5" });
+  await ben.waitForTimeout(1000);
+  check((await shown()).length === 1, "another page of the open app is still announced");
+  step("nothing pops up about the page you are looking at, everything else does");
 
   await go(ben, settings);
   await ben.getByRole("button", { name: "Turn off", exact: true }).click();
@@ -253,6 +256,7 @@ try {
   await phone.waitForTimeout(300);
   await snap(phone, "phone-settings-dark");
   step("fits 390px");
+  }
   console.log("OK", wid);
 } catch (e) { console.log("FAIL", e.message.slice(0, 1500)); process.exitCode = 1; }
 if (skipped.length) console.log(`NOT CHECKED\n${skipped.join("\n")}`);

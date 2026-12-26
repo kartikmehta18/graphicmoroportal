@@ -7,11 +7,12 @@ import { fontFamily, linePath, marksOf, strokePath, type Card } from "./shapes";
 
 export interface ItemViewProps { item: BoardItem; theme: Theme; ends?: Ends; card?: Card; hideText?: boolean }
 
-const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
-const sameFields = (a: object | undefined, b: object | undefined) => a === b || (!!a && !!b && Object.entries(a).every(([k, v]) => same(v, b[k as keyof typeof b])));
-/** Every snapshot brings new objects, so items are compared by value and only the changed ones draw again. */
-const unchanged = (a: ItemViewProps, b: ItemViewProps) =>
-  a.theme === b.theme && a.hideText === b.hideText && same(a.ends, b.ends) && sameFields(a.card, b.card) && sameFields({ ...a.item, x: 0, y: 0, z: 0 }, { ...b.item, x: 0, y: 0, z: 0 });
+const sameList = (a?: number[], b?: number[]) => a === b || (!!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]));
+const sameCard = (a?: Card, b?: Card) => a === b || (!!a && !!b && (Object.keys(a) as (keyof Card)[]).every((k) => a[k] === b[k]));
+/** Every snapshot brings new objects, so items are compared by value and only the changed ones draw again. Position is not part of it. */
+const unchanged = ({ item: a, ...p }: ItemViewProps, { item: b, ...q }: ItemViewProps) =>
+  (a === b || (a.type === b.type && a.w === b.w && a.h === b.h && a.color === b.color && a.text === b.text && sameList(a.points, b.points)))
+  && p.theme === q.theme && p.hideText === q.hideText && sameList(p.ends, q.ends) && sameCard(p.card, q.card);
 
 const Body = memo(function Body({ item, theme, ends, card, hideText }: ItemViewProps) {
   const palette = PALETTE[theme];

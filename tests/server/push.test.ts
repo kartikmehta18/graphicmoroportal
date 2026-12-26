@@ -211,14 +211,14 @@ describe("devices", () => {
     const down = fake({ [tokenOf(bob)]: { code: "messaging/server-unavailable" } });
     expect(await pushNotifications(db, id, [key], { actorId: ann, client: down.client })).toEqual(["failed"]);
     const refused = fake({ [tokenOf(bob)]: { code: "messaging/mismatched-credential" } });
-    await expect(pushTest(db, bob, `browser-${bob}`, refused.client)).rejects.toMatchObject({ status: 503, message: expect.stringContaining("FIREBASE_SERVICE_ACCOUNT") });
+    await expect(pushTest(db, bob, `browser-${bob}`, id, refused.client)).rejects.toMatchObject({ status: 503, message: expect.stringContaining("FIREBASE_SERVICE_ACCOUNT") });
     expect(await pushNotifications(db, id, [key], { actorId: ann, client: fake().client })).toEqual(["sent"]);
     vi.restoreAllMocks();
   });
   it("says so when a person has none", async () => {
     await db.recursiveDelete(db.collection(`users/${dan}/devices`));
     expect(await pushNotifications(db, id, [await item({ recipientId: dan })], { actorId: ann, client: fake().client })).toEqual(["no-device"]);
-    await expect(pushTest(db, dan, "browser-x", fake().client)).rejects.toMatchObject({ status: 404 });
+    await expect(pushTest(db, dan, "browser-x", id, fake().client)).rejects.toMatchObject({ status: 404 });
   });
 });
 

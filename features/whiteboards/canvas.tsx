@@ -34,6 +34,8 @@ export interface CanvasProps {
   board: Board;
   theme: Theme;
   cards: Map<string, Card>;
+  /** Color of the next pen stroke. */
+  penColor: string;
   view: View;
   setView: (change: (v: View) => View) => void;
   onSize: (s: { w: number; h: number }) => void;
@@ -49,7 +51,7 @@ export interface CanvasProps {
   children?: ReactNode;
 }
 
-export function Canvas({ board, theme, cards, view, setView, onSize, tool, panning, selected, select, editing, edit, place, openTask, children }: CanvasProps) {
+export function Canvas({ board, theme, cards, penColor, view, setView, onSize, tool, panning, selected, select, editing, edit, place, openTask, children }: CanvasProps) {
   const box = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const fingers = useRef(new Map<number, Point>());
@@ -58,7 +60,6 @@ export function Canvas({ board, theme, cards, view, setView, onSize, tool, panni
   const [target, setTarget] = useState<string | null>(null);
   const [grabbing, setGrabbing] = useState(false);
   const { items, byId, saved } = board;
-  const palette = PALETTE[theme];
   const mode = panning ? "hand" : tool;
 
   const reportSize = useEffectEvent(onSize);
@@ -245,7 +246,11 @@ export function Canvas({ board, theme, cards, view, setView, onSize, tool, panni
     <div ref={box} data-canvas tabIndex={0} role="group" aria-label="Board canvas. Press ? for keyboard shortcuts, or open the item list to read and edit the board as text."
       className={cn("absolute inset-0 touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset", cursor)}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { fingers.current.delete(e.pointerId); pinch.current = null; stop(); }}
-      onDoubleClick={(e) => { const hit = byId.get((e.target as Element).closest<SVGElement>("[data-id]")?.dataset.id ?? ""); if (hit && hit.type !== "task" && hit.type !== "pen" && mode === "select") edit(hit.id); }}>
+      onDoubleClick={(e) => {
+        // The pointer is captured, so the event's own target is always this element.
+        const hit = byId.get(document.elementFromPoint(e.clientX, e.clientY)?.closest<SVGElement>("[data-id]")?.dataset.id ?? "");
+        if (hit && hit.type !== "task" && hit.type !== "pen" && mode === "select") edit(hit.id);
+      }}>
       <svg className="absolute inset-0 size-full" aria-hidden>
         <defs><pattern id="board-dots" width={step} height={step} x={view.x} y={view.y} patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--line-strong)" /></pattern></defs>
         <rect width="100%" height="100%" fill="url(#board-dots)" />
@@ -253,10 +258,10 @@ export function Canvas({ board, theme, cards, view, setView, onSize, tool, panni
           {layerOf}
           {ghost?.kind === "shape" && <path d={outline(ghost.type!, ghost.box.w, ghost.box.h)} transform={`translate(${ghost.box.x} ${ghost.box.y})`} fill="none" stroke="var(--ink-3)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
           {ghost?.kind === "arrow" && <path d={`M${ghost.ends[0]} ${ghost.ends[1]}L${ghost.ends[2]} ${ghost.ends[3]}`} stroke="var(--ink-3)" strokeWidth={2} />}
-          {ghost?.kind === "pen" && <path d={strokePath(ghost.points.flatMap((p) => [p.x, p.y]))} fill="none" stroke={toneOf(palette, "ink").line} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />}
+          {ghost?.kind === "pen" && <path d={strokePath(ghost.points.flatMap((p) => [p.x, p.y]))} fill="none" stroke={toneOf(PALETTE[theme], penColor).line} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />}
         </g>
         {lit && <rect x={sx(lit.x) - 3} y={sy(lit.y) - 3} width={lit.w * view.k + 6} height={lit.h * view.k + 6} rx={6} fill="none" stroke="var(--sun)" strokeWidth={3} />}
-        {chosen.length > 1 && chosen.map((i) => { const b = boxOfItem(i); return <rect key={i.id} x={sx(b.x)} y={sy(b.y)} width={b.w * view.k} height={b.h * view.k} fill="none" stroke="var(--ink-3)" strokeWidth={1} />; })}
+        {chosen.length > 1 && chosen.length <= 60 && chosen.map((i) => { const b = boxOfItem(i); return <rect key={i.id} x={sx(b.x)} y={sy(b.y)} width={b.w * view.k} height={b.h * view.k} fill="none" stroke="var(--ink-3)" strokeWidth={1} />; })}
         {frame && !onlyArrow && !editing && (
           <g>
             <rect data-frame x={sx(frame.x) - 4} y={sy(frame.y) - 4} width={frame.w * view.k + 8} height={frame.h * view.k + 8} fill="none" stroke="var(--ink)" strokeWidth={1.5} />

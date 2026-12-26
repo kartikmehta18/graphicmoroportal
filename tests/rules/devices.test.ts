@@ -9,6 +9,7 @@ const mine = "users/ann/devices/browser-1";
 const device = { token: "token-of-ann-1", label: "Chrome on Windows", createdAt: 1, lastSeenAt: 2 };
 beforeAll(async () => {
   env = await initializeTestEnvironment({ projectId: "demo-gm-devices", firestore: { host: "127.0.0.1", port: 8080, rules: readFileSync("firestore.rules", "utf8") } });
+  await env.clearFirestore(); // what an earlier run left would make "created once" fail
   await env.withSecurityRulesDisabled(async (c) => {
     await setDoc(doc(c.firestore(), "workspaces/w"), { name: "W", ownerId: "ann", memberIds: ["ann", "bob"], roles: { ann: "owner", bob: "member" } });
     await setDoc(doc(c.firestore(), "pushTokens/hash"), { uid: "ann", deviceId: "browser-1" });

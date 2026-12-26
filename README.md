@@ -93,7 +93,7 @@ The server needs its own access to Firebase to send emails, publish posts and de
 
 Until a domain is verified you can keep `onboarding@resend.dev` as the sender, but **it only delivers to the address of your own Resend account**. Invitations to anyone else are saved without an email. They still work: copy the link under **Settings > People** and send it yourself.
 
-What gets sent: invitations, assigned tasks, mentions, the daily digest, and notices about scheduled posts. People choose their own emails under **Settings > My profile**. Notices about a scheduled post always go to its owner.
+What gets sent: invitations, assigned tasks, mentions, the daily digest, and notices about scheduled posts. People choose their own emails under **Settings > Notifications**. Notices about a scheduled post always go to its owner.
 
 ### 8. Scheduled posts and digests
 
@@ -128,6 +128,26 @@ On [Vercel](https://vercel.com/new): import the repository, then add these under
 On your own server: run `npm run build`, then `npm start` behind HTTPS, with the same variables in `.env.local`.
 
 Afterwards add the new address to the authorized domains (step 2).
+
+## Notifications
+
+The app can tell people about daily updates, posts, messages and tasks, also when its tab is closed.
+
+**Turn it on.** Click **Turn on** in the yellow bar at the top of the app, or open **Settings > Notifications**. The browser asks for permission: choose **Allow**. Each person does this once in every browser they use. The same page has a test button, a switch for each kind of notification and quiet hours.
+
+**If nothing appears**
+
+- Windows has to allow it: **Settings > System > Notifications** must be on, for your browser too, and **Do not disturb** (Focus) must be off.
+- The browser has to allow it: click the icon at the left of the web address and set **Notifications** to **Allow**.
+- The browser has to be running. It may be in the background, but after you quit it completely nothing arrives until you open it again.
+- On an iPhone or iPad, first add the app to the Home Screen from the Share menu in Safari, and open it from there.
+
+**For whoever runs the app**
+
+- With real accounts, sending needs `FIREBASE_SERVICE_ACCOUNT` (step 6) and the current access rules (step 4). Without them, people are only notified while the app is open in a tab. Email settings are not needed.
+- Create your own web push key, because some browsers refuse the shared default one: in the Firebase console open **Project settings > Cloud Messaging > Web Push certificates**, choose **Generate key pair**, and put the key after `NEXT_PUBLIC_FIREBASE_VAPID_KEY=`. Then restart the app, or build it again.
+- Notices about due tasks, scheduled posts and due-date automations are sent by the scheduled job, so that has to be running (step 8).
+- Other computers and phones need the app on an address that starts with `https` (step 9). `http://localhost:3000` only works on the computer that runs it.
 
 ## When something does not work
 

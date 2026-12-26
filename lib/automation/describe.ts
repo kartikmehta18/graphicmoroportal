@@ -13,7 +13,10 @@ export interface Names {
 export type Draft = Omit<Automation, "id" | "createdBy" | "createdAt">;
 
 export const KIND_LABELS: Record<StatusKind, string> = { open: "not started", active: "in progress", done: "finished" };
-const quote = (s: string) => `“${s.trim().length > 60 ? `${s.trim().slice(0, 57)}…` : s.trim()}”`;
+const quote = (raw: string) => {
+  const s = raw.trim().replace(/\s+/g, " ");
+  return `“${s.length > 60 ? `${s.slice(0, 57)}…` : s.replace(/\.$/, "")}”`;
+};
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 const join = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 

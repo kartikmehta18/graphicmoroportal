@@ -57,7 +57,11 @@ async function startTestDb() {
   }
   console.log("  Starting the test database. This can take a minute.");
   for (let i = 0; i < 180; i++) {
-    if (await isOpen(test.db) && await isOpen(test.login) && await isOpen(hub)) return;
+    if (await isOpen(test.db) && await isOpen(test.login) && await isOpen(hub)) {
+      // Its very first request is slow, which would make the app look offline. Do that one here.
+      await fetch(`http://${test.db.text}/v1/projects/demo-gmupdates/databases/(default)/documents/workspaces?pageSize=1`, { headers: { Authorization: "Bearer owner" }, signal: AbortSignal.timeout(60_000) }).catch(() => {});
+      return;
+    }
     try { process.kill(emulatorPid, 0); } catch { break; }
     await wait(1000);
   }

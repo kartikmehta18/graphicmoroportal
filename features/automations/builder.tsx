@@ -156,7 +156,7 @@ function DueOffset({ value, onChange }: { value: number; onChange: (n: number) =
   const n = Math.abs(value);
   return (
     <>
-      {side !== "on" && <><Days key={side} label="Days" value={n} onChange={(x) => onChange(side === "before" ? -x : x)} /><span className="text-[13px]">{n === 1 ? "day" : "days"}</span></>}
+      {side !== "on" && <><Days key={side} label="Days" value={n} onChange={(x) => onChange(side === "before" && x ? -x : x)} /><span className="text-[13px]">{n === 1 ? "day" : "days"}</span></>}
       <Select aria-label="Before or after" className={ITEM} value={side} onChange={(e) => { const s = e.target.value; setSide(s); onChange(s === "on" ? 0 : s === "before" ? -(n || 1) : n || 1); }}>
         <option value="before">before the due date</option><option value="on">on the due date</option><option value="after">after the due date</option>
       </Select>

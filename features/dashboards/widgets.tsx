@@ -13,13 +13,13 @@ import { useLiveQuery } from "@/lib/live";
 import { openTask, useHref } from "@/lib/nav";
 import type { DailyUpdate, Goal, Post, Status, Task, WidgetType } from "@/lib/types";
 import { useWorkspace, type WorkspaceState } from "@/lib/workspace-context";
+import { goalProgress, percent } from "../goals/progress";
 import { useNow } from "../planner/post-helpers";
 import { Bars, Columns, PairBars } from "../reports/charts";
 import { buckets, count, hours, within, type Period } from "../reports/report-data";
 import { useMinute } from "../time/clock";
 import { sum, taskName, useEntries } from "../time/entries";
 import { hasBlocker } from "../updates/helpers";
-import { goalProgress } from "./goal-progress";
 import { filterTasks, ids, missingPart, NOBODY, num, SHOWS, sortTasks, str, usesDays, VIEWER, type Config } from "./model";
 import { TaskRows, WidgetCard, type WidgetProps } from "./widget-card";
 
@@ -131,11 +131,11 @@ function GoalsWidget({ widget, tools, day }: WidgetProps) {
       empty={!goals.length && <>No goals yet. <Link href={href("goals")} className={LINK}>Set the first one</Link></>}>
       <ul className="space-y-2.5">
         {goals.map((g) => {
-          const pct = Math.round(goalProgress(g, ws.tasks, ws.isDone) * 100);
+          const pct = percent(goalProgress({ targets: g.targets ?? [] }, ws.tasks, ws.isDone));
           const late = pct < 100 && !!g.dueDate && g.dueDate < day;
           return (
             <li key={g.id}>
-              <Link href={href("goals")} className="-mx-1.5 block rounded-lg px-1.5 py-1 hover:bg-sunken">
+              <Link href={href(`goals?goal=${g.id}`)} className="-mx-1.5 block rounded-lg px-1.5 py-1 hover:bg-sunken">
                 <span className="flex items-baseline justify-between gap-3 text-[13px]"><span className="truncate">{g.name}{g.archived && <span className="text-ink-3"> (archived)</span>}</span><span className="shrink-0 font-medium tabular-nums">{pct}%</span></span>
                 <span className="mt-1 block h-2 overflow-hidden rounded-full bg-sunken" aria-hidden><span className="block h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></span>
                 <span className={cn("mt-1 block text-xs", late ? "font-medium text-danger" : "text-ink-3")}>{g.dueDate ? `${late ? "Overdue, was due" : "Due"} ${dayLabel(g.dueDate)}` : "No end date"}{g.ownerIds?.length ? `, ${g.ownerIds.map((id) => ws.person(id).name).join(", ")}` : ""}</span>

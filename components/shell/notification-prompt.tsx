@@ -13,7 +13,7 @@ import { isQuiet, readPrefs, wantsItem } from "@/lib/push/rules";
 import type { Notification } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
 
-const isInApp = (url: unknown): url is string => typeof url === "string" && /^\/w\/[\w-]+\//.test(url);
+const isInApp = (url: unknown): url is string => typeof url === "string" && (url === "/start" || /^\/w\/[\w-]+\//.test(url));
 
 /** Keeps this browser registered, and offers to turn notifications on. Mounted once for each workspace. */
 export function NotificationPrompt() {
@@ -63,6 +63,7 @@ function useOpenFromClick() {
   const go = useEffectEvent((url: unknown) => { if (isInApp(url)) router.push(url); });
   useEffect(() => {
     const fromWorker = (e: MessageEvent) => {
+      if (e.data?.type === "gm-where") return e.ports[0]?.postMessage({ path: location.pathname + location.search, focused: document.hasFocus() });
       if (e.data?.type !== "gm-open") return;
       e.ports[0]?.postMessage("ok");
       go(e.data.url);

@@ -78,7 +78,7 @@ function GroupSection({ group, count, open, onToggle, empty, children }: { group
   const p = priorityOf(group.priority ?? null);
   return (
     <section ref={setNodeRef} aria-label={group.label} className={cn("rounded-lg", isOver && "ring-2 ring-brand/40")}>
-      <h2 className="w-fit sm:sticky sm:left-4">
+      <h2 className="w-fit sm:sticky sm:left-0">
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex h-9 items-center gap-2 rounded-md px-1.5 text-sm font-semibold hover:bg-sunken">
           {open ? <ChevronDown className="size-4 text-ink-3" aria-hidden /> : <ChevronRight className="size-4 text-ink-3" aria-hidden />}
           {group.status && <StatusDot status={group.status} />}

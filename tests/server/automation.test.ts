@@ -123,7 +123,7 @@ const get = async (id: string) => fromSnap<Task>(await getDoc(ref(wid, "tasks", 
 const add = (title: string, over: object = {}) => createTask(wid, { listId, spaceId, title, statusId: "todo", ...over });
 const inSpace = async () => (await getDocs(query(col(wid, "tasks"), where("listId", "==", listId)))).docs.map((d) => fromSnap<Task>(d));
 const until = async (ok: () => Promise<boolean>) => { for (let i = 0; i < 60; i++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error("It did not happen"); };
-const make = (over: Partial<Automation>) => { const { id: _i, createdAt: _c, createdBy: _b, ...d } = auto({ spaceId, ...over }); return createAutomation(wid, d); };
+const make = (over: Partial<Automation>) => { const { name, enabled, spaceId: s, listId: l, trigger, conditions, actions } = auto({ spaceId, ...over }); return createAutomation(wid, { name, enabled, spaceId: s, listId: l, trigger, conditions, actions }); };
 const daily: Recurrence = { every: 1, unit: "day", weekdays: [], from: "schedule", until: null };
 let mails = 0;
 

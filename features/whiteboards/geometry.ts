@@ -69,11 +69,14 @@ export const zoomAt = (v: View, at: Point, k: number): View => {
   const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, k));
   return { k: next, x: at.x - ((at.x - v.x) / v.k) * next, y: at.y - ((at.y - v.y) / v.k) * next };
 };
+/** Fits a box between the toolbars: on the left on wide screens, at the bottom on phones. */
 export function fitView(box: Box | null, size: { w: number; h: number }): View {
   if (!box) return { x: size.w / 2, y: size.h / 2, k: 1 };
-  const k = Math.max(MIN_ZOOM, Math.min(1.25, (size.w - 96) / Math.max(1, box.w), (size.h - 160) / Math.max(1, box.h)));
-  const c = center(box);
-  return { k, x: size.w / 2 - c.x * k, y: size.h / 2 - c.y * k };
+  const wide = size.w >= 560;
+  const room: Box = { x: wide ? 80 : 24, y: 68, w: size.w - (wide ? 112 : 48), h: size.h - (wide ? 136 : 190) };
+  const k = Math.max(MIN_ZOOM, Math.min(1.25, room.w / Math.max(1, box.w), room.h / Math.max(1, box.h)));
+  const [c, m] = [center(box), center(room)];
+  return { k, x: m.x - c.x * k, y: m.y - c.y * k };
 }
 
 /** Drops points that add nothing to a pen stroke (Ramer-Douglas-Peucker, without recursion). */

@@ -240,7 +240,7 @@ try {
   console.log(`OK ${part}`);
 } catch (e) {
   console.log("FAIL", e.message.slice(0, 1500), e.stack?.match(/forms-goals\.mjs:\d+/g)?.[0]);
-  for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${shot ?? "."}/fail-${i}.png` }).catch(() => {});
+  if (shot) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${shot}/fail-${i}.png` }).catch(() => {});
   process.exitCode = 1;
 }
 // The browser logs every 404 itself; closed forms are meant to answer with one.

@@ -99,10 +99,10 @@ function Editor({ task, current }: { task: Task; current: Recurrence | null }) {
               </div>
             </fieldset>
           )}
-          <label className={row}><span className="w-16 text-ink-3">Counts from</span>
+          <label className={row}><span className="w-20 text-ink-3">Counts from</span>
             <Select aria-label="Counts from" size="sm" className="min-w-0 flex-1" value={r.from} onChange={(e) => patch({ from: e.target.value as Recurrence["from"] })}><option value="schedule">the due date</option><option value="completion">the day it is finished</option></Select>
           </label>
-          <div className={row}><span className="w-16 text-ink-3">Ends</span><DatePicker label="End date" value={r.until} onChange={(until) => patch({ until })} />{!r.until && <span className="text-xs text-ink-3">Never, unless you pick a date</span>}</div>
+          <div className={row}><span className="w-20 text-ink-3">End date</span><DatePicker label="End date" value={r.until} onChange={(until) => patch({ until })} /></div>
           {ended ? <p role="alert" className="text-xs text-danger">Pick an end date after today.</p>
             : repeat && !badEvery && <p aria-live="polite" className="rounded-lg bg-sunken px-3 py-2 text-[13px] text-ink-2">{nextSentence(task, repeat)}</p>}
         </>
