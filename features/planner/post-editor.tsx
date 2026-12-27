@@ -26,7 +26,7 @@ const changes = (from: PostInput, to: PostInput) =>
 
 /** Create (`post` is null) or edit a post. `goal` shows what is still missing, for a card dropped on Scheduled. */
 export function PostEditor({ post, defaults, goal, now, onClose }: { post: Post | null; defaults?: PostDefaults; goal?: Goal; now: number; onClose: () => void }) {
-  const { wid, uid, members, person, channels } = useWorkspace();
+  const { wid, uid, members, person, channels, mayDelete } = useWorkspace();
   const [base] = useState<PostInput>(() => toInput(post ?? { title: "", body: "", platforms: [], status: "draft", scheduledAt: null, channelId: null, ownerId: uid, mediaUrl: "", ...defaults }));
   const [fields, setFields] = useState<PostInput>(() => (goal === "schedule" ? { ...base, status: "scheduled" } : base));
   const [date, setDate] = useState(base.scheduledAt ? toDay(base.scheduledAt) : "");
@@ -109,7 +109,7 @@ export function PostEditor({ post, defaults, goal, now, onClose }: { post: Post 
       <Dialog title={published ? "Published post" : post ? "Edit post" : "New post"} width="max-w-4xl" onClose={close} footer={
         <div className="flex w-full flex-wrap items-center gap-2">
           {post && <>
-            <IconButton icon={Trash2} label="Delete post" onClick={() => setAsking("delete")} />
+            {mayDelete(post) && <IconButton icon={Trash2} label="Delete post" onClick={() => setAsking("delete")} />}
             <Button variant="ghost" icon={CopyPlus} busy={busy === "copy"} disabled={dirty && !published} title={dirty ? "Save your changes first" : undefined} onClick={duplicate}>Duplicate</Button>
           </>}
           <Button variant="ghost" icon={Copy} disabled={!v.body.trim() && !v.title.trim()} onClick={copyText}>Copy text</Button>

@@ -18,7 +18,9 @@ import type { NewTaskDefaults } from "./shell-context";
 
 export function NewTaskDialog({ defaults, onClose }: { defaults: NewTaskDefaults; onClose: () => void }) {
   const { wid, lists, spaces, statusesOf } = useWorkspace();
-  const [listId, setListId] = useState(defaults.listId ?? lists[0]?.id ?? "");
+  const [picked, setListId] = useState(defaults.listId ?? "");
+  // Opened right after the page, the lists may still be on their way.
+  const listId = picked || (lists[0]?.id ?? "");
   const [title, setTitle] = useState(defaults.title ?? "");
   const [description, setDescription] = useState(defaults.description ?? "");
   const [statusId, setStatusId] = useState(defaults.statusId ?? "");

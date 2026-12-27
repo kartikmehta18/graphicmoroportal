@@ -97,6 +97,8 @@ async function templates(page) {
   await page.getByRole("button", { name: "Options for Festival video" }).waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Options for Reel edit" }).waitFor(); // the starter is ours now
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  // The forced click below would otherwise land on a box that is still closing.
+  await page.getByRole("dialog").first().waitFor({ state: "detached" });
   // A list from a starter, then that list as a template.
   const nav = page.locator('nav[aria-label="Workspace"]');
   const space = nav.getByRole("button", { name: /^Options for / }).first();

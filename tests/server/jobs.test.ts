@@ -74,6 +74,18 @@ describe("due posts", () => {
     expect((await ws().collection("channels/secret/messages").get()).size).toBe(0);
     expect((await notes("post")).filter((n) => n.title.startsWith("Not published"))).toHaveLength(4);
   });
+  it("never writes outside the channels, and keeps a private channel's name from an owner who is not in it", async () => {
+    await ws().collection("channels/secret/messages").doc("m1").set({ text: "x" });
+    await post("p8", { channelId: "secret/messages/m1" });
+    expect(await run()).toMatchObject({ published: 0, reminded: 1, errors: 0 });
+    expect((await ws().collection("channels/secret/messages").doc("m1").get()).data()).toEqual({ text: "x" });
+    await ws().collection("channels/secret/messages").doc("m1").delete();
+    await post("p9", { channelId: "secret", ownerId: bob, createdBy: bob, updatedBy: ann });
+    expect((await run()).published).toBe(1);
+    const told = JSON.stringify([(await notes("post")).filter((n) => n.title.includes("p9")), await outbox(`post-published/${id}-p9`)]);
+    expect(told).toContain("private channel");
+    expect(told).not.toMatch(/secret/);
+  });
   it("publishes in the name of whoever changed the post last, not the owner they picked", async () => {
     await post("p7", { ownerId: ann, createdBy: ann, updatedBy: bob, body: "I quit" });
     expect((await run()).published).toBe(1);

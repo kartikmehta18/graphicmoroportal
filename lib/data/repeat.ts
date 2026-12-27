@@ -5,7 +5,7 @@ import { fromSnap } from "../live";
 import { nextId, planNext, startOver } from "../recurrence";
 import { format } from "date-fns";
 import type { Day, Space, Status, Task } from "../types";
-import { col, me, newRef, now, ref } from "./core";
+import { amAdmin, col, me, newRef, now, ref } from "./core";
 import { activityCol } from "./tasks";
 
 export const subtasksOf = async (wid: string, id: string) => (await getDocs(query(col(wid, "tasks"), where("parentId", "==", id)))).docs;
@@ -37,7 +37,8 @@ export async function prepareNext(tx: Transaction, wid: string, t: Task, statuse
     const uid = me().uid;
     const stamp = { createdBy: uid, createdAt: now(), updatedAt: now() };
     const order = Date.now();
-    tx.set(ref(wid, "tasks", id), { ...body(t), ...body(plan.data), order, ...stamp });
+    // It stays with whoever made the first one, so that person can still delete it.
+    tx.set(ref(wid, "tasks", id), { ...body(t), ...body(plan.data), order, ...stamp, createdBy: t.createdBy, repeatOf: t.id });
     tx.set(doc(activityCol(wid, id), "repeat"), { actorId: uid, text: "finished the previous one, so this repeat was added", createdAt: now() });
     subs.forEach((s, i) => tx.set(newRef(wid, "tasks"), { ...body(startOver(s, plan.statusId, plan.shift)), parentId: id, order: order + i, ...stamp }));
     return plan.day;
@@ -64,11 +65,13 @@ export async function saveRepeatingStatus(wid: string, task: Task, status: Statu
     finishing ? subtasksOf(wid, task.id) : [], finishing ? spaceStatuses(wid, task.spaceId) : [],
     finishing ? null : getDoc(ref(wid, "tasks", nextId(task.id))).catch(() => null),
   ]);
-  const nextSubs = next?.exists() ? await subtasksOf(wid, next.id) : [];
+  // Rounds added before `repeatOf` existed can only be taken back by the people who may delete them.
+  const mayUndo = !!next?.exists() && (next.data().repeatOf === task.id || next.data().createdBy === me().uid || await amAdmin(wid));
+  const nextSubs = mayUndo ? await subtasksOf(wid, next.id) : [];
   return transact(async (tx) => {
     const fresh = fromSnap<Task>(await tx.get(target));
     const add = finishing ? await prepareNext(tx, wid, fresh, statuses, subs.map((d) => fromSnap<Task>(d))) : null;
-    const undo = next?.exists() && fresh.completedAt && !fresh.recurrence ? await untouched(tx, [next.ref, ...nextSubs.map((d) => d.ref)]) : null;
+    const undo = mayUndo && fresh.completedAt && !fresh.recurrence ? await untouched(tx, [next.ref, ...nextSubs.map((d) => d.ref)]) : null;
     const patch: Partial<Task> = { ...extra, statusId: status.id, completedAt: finishing ? (fresh.completedAt ?? Date.now()) : null };
     if (add) patch.recurrence = null;
     if (undo?.[0].recurrence) {

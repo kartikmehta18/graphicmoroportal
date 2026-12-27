@@ -141,6 +141,8 @@ export interface Task {
   /** Custom field id -> value. Missing on tasks made before custom fields existed. */
   custom?: Record<string, FieldValue>;
   recurrence?: Recurrence | null;
+  /** On the next round of a repeating task: the task whose finishing added it. */
+  repeatOf?: string;
   order: number;
   commentCount: number;
   createdBy: string;

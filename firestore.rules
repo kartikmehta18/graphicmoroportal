@@ -143,9 +143,38 @@ service cloud.firestore {
             && (t.get('startDate', null) == null || day(t.startDate)) && (t.get('dueDate', null) == null || day(t.dueDate))
             && when(t.get('completedAt', null));
         }
-        allow read, delete: if isMember(wid);
-        allow create: if isMember(wid) && request.resource.data.createdBy == uid() && validTask(request.resource.data);
-        allow update: if isMember(wid) && request.resource.data.createdBy == resource.data.createdBy && validTask(request.resource.data);
+        function taskAt(id) { return /databases/$(db)/documents/workspaces/$(wid)/tasks/$(id); }
+        // The next round of a repeating task stays with the person who made the first one, whoever finishes it.
+        // Only in the same write that finishes the round before it, so nobody can make tasks in a teammate's name.
+        function nextRound(t) {
+          let from = t.get('repeatOf', '');
+          let before = get(taskAt(from)).data;
+          let after = getAfter(taskAt(from)).data;
+          return tid.split('-r')[0] == from.split('-r')[0] && t.createdBy == before.createdBy
+            && before.get('recurrence', null) != null && before.get('completedAt', null) == null
+            && after.get('recurrence', null) == null && after.get('completedAt', null) != null;
+        }
+        // Reopening a repeating task takes back the round that finishing it added, if nobody has touched that one yet.
+        function takenBack(t) {
+          return t.get('repeatOf', null) is string && t.get('completedAt', null) == null && t.createdAt == t.updatedAt
+            && get(taskAt(t.repeatOf)).data.get('completedAt', null) != null
+            && getAfter(taskAt(t.repeatOf)).data.get('completedAt', null) == null;
+        }
+        // A subtask can go when its task does, and whoever made that task may remove it earlier.
+        function partOfMine(t) {
+          return t.get('parentId', null) is string
+            && (!existsAfter(taskAt(t.parentId)) || get(taskAt(t.parentId)).data.createdBy == uid());
+        }
+        allow read: if isMember(wid);
+        allow create: if isMember(wid) && validTask(request.resource.data)
+          && (request.resource.data.createdBy == uid() || nextRound(request.resource.data));
+        // Who may delete a task follows from these, so they never change.
+        allow update: if isMember(wid) && !changed().hasAny(['createdBy', 'createdAt', 'parentId', 'repeatOf'])
+          && (!changed().hasAny(['updatedAt']) || request.resource.data.updatedAt == request.time)
+          && validTask(request.resource.data);
+        // Whoever made the task, or an admin. Deleting one that is already gone does nothing.
+        allow delete: if isMember(wid) && (resource == null || resource.data.createdBy == uid() || isAdmin(wid)
+          || partOfMine(resource.data) || takenBack(resource.data));
 
         match /comments/{id} {
           allow read: if isMember(wid);
@@ -154,10 +183,14 @@ service cloud.firestore {
           allow update: if isMember(wid) && resource.data.authorId == uid()
             && changed().hasOnly(['text', 'mentions', 'editedAt']) && name(request.resource.data.text, 10000);
           // The document has to exist: deleting it also lowers a counter, which must happen once.
-          allow delete: if isMember(wid) && resource != null && (resource.data.authorId == uid() || isAdmin(wid));
+          // Everyone's comments go when the task is deleted.
+          allow delete: if isMember(wid) && resource != null
+            && (resource.data.authorId == uid() || isAdmin(wid) || !existsAfter(taskAt(tid)));
         }
         match /activity/{id} {
-          allow read, delete: if isMember(wid);
+          allow read: if isMember(wid);
+          // Nobody can wipe the history of a task that is still there.
+          allow delete: if isMember(wid) && !existsAfter(taskAt(tid));
           allow create: if isMember(wid) && request.resource.data.actorId == uid()
             && name(request.resource.data.text, 2000) && request.resource.data.createdAt == request.time;
         }
@@ -252,10 +285,11 @@ service cloud.firestore {
             && p.platforms is list && p.platforms.hasOnly(['team', 'instagram', 'facebook', 'linkedin', 'x', 'youtube', 'tiktok', 'blog', 'newsletter'])
             && p.status in ['idea', 'draft', 'scheduled', 'published']
             && (p.scheduledAt == null || p.scheduledAt is number) && (p.status != 'scheduled' || p.scheduledAt != null)
-            && (p.channelId == null || p.channelId is string)
+            && (p.channelId == null || (p.channelId is string && p.channelId.matches('[A-Za-z0-9_-]{1,128}')))
             && (p.mediaUrl == '' || webLink(p.mediaUrl));
         }
-        allow read, delete: if isMember(wid);
+        allow read: if isMember(wid);
+        allow delete: if isMember(wid) && (resource == null || resource.data.createdBy == uid() || isAdmin(wid));
         allow create: if isMember(wid) && request.resource.data.createdBy == uid() && validPost(request.resource.data);
         allow update: if isMember(wid) && !changed().hasAny(['createdBy', 'createdAt', 'remindedAt']) && validPost(request.resource.data);
       }

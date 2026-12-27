@@ -12,6 +12,10 @@ export interface WorkspaceState {
   workspace: Workspace;
   role: Role;
   isAdmin: boolean;
+  /** Whoever made something, and admins. The same as in firestore.rules. */
+  mayDelete: (x: { createdBy: string }) => boolean;
+  /** Also a subtask of a task you made. */
+  mayDeleteTask: (t: Pick<Task, "createdBy" | "parentId">) => boolean;
   members: Member[];
   /** Never undefined: people who left come back as "Former teammate". */
   person: (id: string) => Member;
@@ -62,8 +66,10 @@ export function WorkspaceProvider({ wid, children, loading, missing }: { wid: st
   const value = useMemo<WorkspaceState | null>(() => {
     if (!ws.data || !ok) return null;
     const people = new Map(members.data.map((m) => [m.id, m]));
+    const taskMap = new Map(tasks.data.map((t) => [t.id, t]));
     const spaceMap = new Map(spaces.data.map((s) => [s.id, s]));
     const role = ws.data.roles[uid] ?? "member";
+    const mayDelete = (x: { createdBy: string }) => role !== "member" || x.createdBy === uid;
     const readMap = reads.data?.channels ?? {};
     const statusesOf = (id: string) => spaceMap.get(id)?.statuses ?? [];
     const statusOf = (t: Pick<Task, "spaceId" | "statusId">) => {
@@ -71,7 +77,8 @@ export function WorkspaceProvider({ wid, children, loading, missing }: { wid: st
       return all.find((s) => s.id === t.statusId) ?? all[0] ?? FALLBACK;
     };
     return {
-      wid, uid, workspace: ws.data, role, isAdmin: role !== "member",
+      wid, uid, workspace: ws.data, role, isAdmin: role !== "member", mayDelete,
+      mayDeleteTask: (t) => mayDelete(t) || (!!t.parentId && taskMap.get(t.parentId)?.createdBy === uid),
       members: [...members.data].sort((a, b) => a.name.localeCompare(b.name)),
       person: (id) => people.get(id) ?? { id, name: "Former teammate", email: "", photoURL: null, title: "", joinedAt: 0 },
       spaces: [...spaces.data].sort(byOrder), folders: [...folders.data].sort(byOrder), lists: [...lists.data].sort(byOrder),

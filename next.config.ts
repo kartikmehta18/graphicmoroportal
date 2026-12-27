@@ -15,6 +15,16 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["firebase-admin"],
   headers: async () => [{
+    // No other site may show this one inside its own page and trick people into clicking here.
+    source: "/:path*",
+    headers: [
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    ],
+  }, {
     // The browser must always get the newest service worker, and it may only run code from this site.
     source: "/firebase-messaging-sw.js",
     headers: [

@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { collection, collectionGroup, query, where } from "firebase/firestore";
 import { ArrowRight } from "lucide-react";
 import { AuthFrame } from "@/components/shell/auth-frame";
-import { Button, ErrorNote, Field, Input, Spinner } from "@/components/ui/controls";
+import { Button, ErrorNote, Field, Input } from "@/components/ui/controls";
+import { Opening } from "@/components/shell/opening";
 import { Avatar } from "@/components/ui/avatar";
 import { signOut, useAuth } from "@/lib/auth-context";
 import { acceptInvite, createWorkspace, declineInvite } from "@/lib/data/workspaces";
@@ -29,7 +30,7 @@ export function StartScreen() {
   const auto = ready && !choosing && !busy && !invites.data.length && spaces.data.length
     ? (spaces.data.find((w) => w.id === profile.lastWorkspaceId) ?? spaces.data[0]).id : null;
   useEffect(() => { if (auto) router.replace(`/w/${auto}/today`); }, [auto, router]);
-  if (!ready || auto) return <div className="flex min-h-full items-center justify-center"><Spinner label="Opening your workspace" /></div>;
+  if (!ready || auto) return <Opening label="Opening your workspace" />;
 
   const run = async (key: string, work: () => Promise<string | void>) => {
     setBusy(key);

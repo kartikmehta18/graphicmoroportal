@@ -109,7 +109,7 @@ function runOne(db: Firestore, wsRef: DocumentReference, automationId: string, t
     if (next && !made) {
       const by = { createdBy: actor, createdAt: stamp(), updatedAt: stamp() };
       const data = (x: object) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== "id"));
-      tx.set(nextRef, { ...data(next.data), order: now, ...by });
+      tx.set(nextRef, { ...data(next.data), order: now, ...by, createdBy: t.createdBy, repeatOf: t.id });
       history(nextRef, "finished the previous one, so this repeat was added");
       subs.forEach((s, i) => tx.set(wsRef.collection("tasks").doc(), { ...data(startOver(s.data() as Task, next.statusId, next.shift)), parentId: nextRef.id, order: now + i, ...by }));
     }

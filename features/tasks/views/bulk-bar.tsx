@@ -14,7 +14,7 @@ import { firstOpen, saveDue, savePriority } from "./model";
 const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
 
 export function BulkBar({ tasks, all, subsOf, onSelect }: { tasks: Task[]; all: Task[]; subsOf: (id: string) => Task[]; onSelect: (ids: string[]) => void }) {
-  const { wid, spaces, lists, statusesOf } = useWorkspace();
+  const { wid, spaces, lists, statusesOf, mayDeleteTask } = useWorkspace();
   const [asking, setAsking] = useState(false);
   const run = async (what: string, work: (t: Task) => Promise<unknown>) => {
     const ok = await attempt(Promise.all(tasks.map(work)).then(() => true), "Some tasks did not save. Check your connection and try again.");
@@ -30,6 +30,8 @@ export function BulkBar({ tasks, all, subsOf, onSelect }: { tasks: Task[]; all: 
     const statusId = firstOpen(statusesOf(l.spaceId))?.id;
     if (await run(`Moved ${plural(tasks.length)} to ${l.name}`, (t) => moveTask(wid, t, { listId: l.id, spaceId: l.spaceId, ...(l.spaceId !== t.spaceId ? { statusId } : {}) }))) onSelect([]);
   };
+  const mine = tasks.filter(mayDeleteTask);
+  const others = tasks.length - mine.length;
   const everyone = tasks[0].assigneeIds.filter((id) => tasks.every((t) => t.assigneeIds.includes(id)));
   const due = tasks.every((t) => t.dueDate === tasks[0].dueDate) ? tasks[0].dueDate : null;
   return (
@@ -54,12 +56,18 @@ export function BulkBar({ tasks, all, subsOf, onSelect }: { tasks: Task[]; all: 
         ))}
         <p className="max-w-60 px-2.5 py-1.5 text-xs text-ink-3">Moving to another space puts tasks in its first status.</p>
       </Menu>
-      <Button size="sm" variant="ghost" icon={Trash2} className="text-danger! hover:bg-danger-soft!" onClick={() => setAsking(true)}>Delete</Button>
+      {mine.length > 0 && <Button size="sm" variant="ghost" icon={Trash2} className="text-danger! hover:bg-danger-soft!" onClick={() => setAsking(true)}>Delete</Button>}
       <IconButton icon={X} label="Clear selection" className="ml-auto" onClick={() => onSelect([])} />
-      {asking && (
-        <ConfirmDialog title={`Delete ${plural(tasks.length)}?`} confirmLabel={`Delete ${plural(tasks.length)}`} onClose={() => setAsking(false)}
-          onConfirm={async () => { const n = tasks.length; await Promise.all(tasks.map((t) => deleteTask(wid, t.id))); onSelect([]); toast(`Deleted ${plural(n)}`); }}>
-          {(() => { const subs = tasks.flatMap((t) => subsOf(t.id)).length; return `This removes ${subs ? `them and ${subs} subtask${subs === 1 ? "" : "s"}` : "them"} for everyone. It can’t be undone.`; })()}
+      {asking && mine.length > 0 && (
+        <ConfirmDialog title={`Delete ${plural(mine.length)}?`} confirmLabel={`Delete ${plural(mine.length)}`} onClose={() => setAsking(false)}
+          onConfirm={async () => { const n = mine.length; await Promise.all(mine.map((t) => deleteTask(wid, t.id))); onSelect([]); toast(`Deleted ${plural(n)}`); }}>
+          {(() => {
+            const subs = mine.flatMap((t) => subsOf(t.id)).length;
+            const extra = `${subs} subtask${subs === 1 ? "" : "s"}`;
+            if (!others) return `This removes ${subs ? `them and ${extra}` : "them"} for everyone. It can’t be undone.`;
+            const stay = others === 1 ? "One of the selected tasks was made by someone else and will stay." : `${others} of the selected tasks were made by other people and will stay.`;
+            return `${stay} Only yours ${mine.length + subs === 1 ? "is" : "are"} removed${subs ? `, with ${extra}` : ""}. It can’t be undone.`;
+          })()}
         </ConfirmDialog>
       )}
     </div>

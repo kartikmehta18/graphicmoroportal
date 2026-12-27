@@ -1,4 +1,4 @@
-import { collection, doc, serverTimestamp } from "firebase/firestore";
+import { collection, doc, getDoc, getDocFromCache, serverTimestamp, writeBatch, type DocumentReference } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
 export type WorkspaceCollection =
@@ -16,6 +16,19 @@ export function me() {
   const u = auth.currentUser;
   if (!u) throw new Error("You are signed out. Sign in and try again.");
   return u;
+}
+/** The open page listens to the workspace, so this normally costs nothing. The rules decide; this only avoids asking for what they refuse. */
+export async function amAdmin(wid: string): Promise<boolean> {
+  const w = await getDocFromCache(wsRef(wid)).catch(() => getDoc(wsRef(wid)));
+  return ["owner", "admin"].includes(w.data()?.roles?.[me().uid]);
+}
+/** Firestore takes up to 500 writes at once. */
+export async function deleteAll(refs: DocumentReference[]) {
+  for (let i = 0; i < refs.length; i += 400) {
+    const b = writeBatch(db);
+    refs.slice(i, i + 400).forEach((r) => b.delete(r));
+    await b.commit();
+  }
 }
 export const shortId = () => crypto.randomUUID().slice(0, 8);
 

@@ -35,6 +35,15 @@ try {
   await page.reload();
   await nav.getByRole("button", { name: "Log out" }).waitFor();
   await snap("nav-dark");
+  // When the database does not answer, the start page says so and offers a reload.
+  const silent = await page.context().newPage();
+  await silent.route("**/google.firestore.v1.Firestore/**", () => {});
+  await silent.goto(`${BASE}/start`);
+  await silent.getByText("Opening your workspace").waitFor();
+  await silent.getByText("This is taking longer than usual.").waitFor();
+  await silent.getByRole("button", { name: "Reload" }).waitFor();
+  if (shot) await silent.screenshot({ path: `${shot}/start-slow.png` });
+  await silent.close();
   await page.setViewportSize({ width: 320, height: 640 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "fits a small phone");
   await snap("nav-phone");

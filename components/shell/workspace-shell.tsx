@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { AuthFrame } from "@/components/shell/auth-frame";
-import { Spinner } from "@/components/ui/controls";
+import { Opening } from "./opening";
 import { TaskPanel } from "@/features/tasks/task-panel";
 import { cn } from "@/lib/cn";
 import { rememberWorkspace } from "@/lib/data/workspaces";
@@ -18,7 +18,7 @@ export function ShellSkeleton() {
   return (
     <div className="flex h-dvh bg-rail">
       <div className="hidden w-64 shrink-0 bg-rail lg:block" />
-      <div className="flex flex-1 items-center justify-center"><Spinner label="Opening workspace" /></div>
+      <div className="flex-1"><Opening label="Opening workspace" /></div>
     </div>
   );
 }

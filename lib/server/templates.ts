@@ -118,11 +118,12 @@ export const postDueEmail = (d: PostMail & { platforms: string[]; when: string; 
   button: { label: "Open the post", href: d.url },
   footer: `You own this post in ${oneLine(d.workspace, 80)}.`,
 });
-export const postPublishedEmail = (d: PostMail & { channel: string }) => render({
-  subject: `Published in #${oneLine(d.channel, 60)}: ${oneLine(d.title)}`,
-  preview: `Your scheduled post is live in #${oneLine(d.channel, 60)}.`,
+/** `channel` is null when it went to a private channel that the post's owner is not in. */
+export const postPublishedEmail = (d: PostMail & { channel: string | null }) => render({
+  subject: d.channel ? `Published in #${oneLine(d.channel, 60)}: ${oneLine(d.title)}` : `Published: ${oneLine(d.title)}`,
+  preview: `Your scheduled post is live in ${d.channel ? `#${oneLine(d.channel, 60)}` : "a private channel"}.`,
   heading: oneLine(d.title, 200),
-  blocks: [{ p: `Your scheduled post is now in #${oneLine(d.channel, 60)}, where the team can read and reply.` }],
-  button: { label: "See it in the channel", href: d.url },
+  blocks: [{ p: d.channel ? `Your scheduled post is now in #${oneLine(d.channel, 60)}, where the team can read and reply.` : "Your scheduled post is now in a private channel that you are not in." }],
+  button: { label: d.channel ? "See it in the channel" : "Open the post", href: d.url },
   footer: `You own this post in ${oneLine(d.workspace, 80)}.`,
 });

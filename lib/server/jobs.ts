@@ -96,7 +96,8 @@ async function handlePost(db: Firestore, wsRef: DocumentReference, postRef: Docu
 
     let problem: string | undefined;
     if (post.platforms.length === 1 && post.platforms[0] === "team") {
-      const channelRef = post.channelId ? wsRef.collection("channels").doc(post.channelId) : null;
+      // A slash would point at some other document, such as a message in a channel.
+      const channelRef = post.channelId && !post.channelId.includes("/") ? wsRef.collection("channels").doc(post.channelId) : null;
       const channel = channelRef && ((await tx.get(channelRef)).data() as Channel | undefined);
       // The rules guarantee who changed a post last. Publishing in the owner's name would let anyone write as a teammate.
       const author = post.updatedBy ?? post.createdBy;
@@ -107,11 +108,13 @@ async function handlePost(db: Firestore, wsRef: DocumentReference, postRef: Docu
           authorId: author, text: postMessageText(post), mentions: [], reactions: {}, replyCount: 0, lastReplyAt: null, postId: post.id, createdAt: FieldValue.serverTimestamp(), editedAt: null,
         });
         tx.update(channelRef, { lastMessageAt: FieldValue.serverTimestamp(), lastMessageBy: author });
-        note(`Published: ${post.title}`, `Your scheduled post is now in #${channel.name}.`, `chat/${post.channelId}`);
+        // The post's owner may not be in a private channel, and must not learn its name.
+        const seen = !channel.private || channel.memberIds.includes(owner);
+        note(`Published: ${post.title}`, seen ? `Your scheduled post is now in #${channel.name}.` : "Your scheduled post is now in a private channel.", seen ? `chat/${post.channelId}` : `planner?post=${post.id}`);
         // The rest of the team, or of the private channel it went to.
         (channel.private ? channel.memberIds : ws.memberIds).filter((id) => ws.memberIds.includes(id) && id !== owner && id !== author)
           .forEach((id) => note(`Post published: ${post.title}`, "", `planner?post=${post.id}`, id, author));
-        return { kind: "published" as const, ws, post, owner, notes, channel: channel.name };
+        return { kind: "published" as const, ws, post, owner, notes, channel: seen ? channel.name : null };
       }
       problem = !channel ? "It has no team channel to go to. Choose one and set a new time." : "The person who changed it last can’t post in that channel. Choose another one and set a new time.";
     } else if (!post.platforms.length) {
@@ -133,7 +136,7 @@ async function handlePost(db: Firestore, wsRef: DocumentReference, postRef: Docu
   const mail = { workspace: ws.name, title: post.title, body: post.body, mediaUrl: post.mediaUrl };
   const key = `post-${done.kind}/${wsRef.id}-${post.id}-${post.scheduledAt}`;
   await deliver(c, done.kind === "published"
-    ? { to, key, ...postPublishedEmail({ ...mail, channel: done.channel, url: `${base}/chat/${post.channelId}` }) }
+    ? { to, key, ...postPublishedEmail({ ...mail, channel: done.channel, url: done.channel ? `${base}/chat/${post.channelId}` : `${base}/planner?post=${post.id}` }) }
     : { to, key, ...postDueEmail({ ...mail, platforms: labels(post), when: whenLabel(post.scheduledAt!, ws.timezone), problem: done.problem, url: `${base}/planner?post=${post.id}` }) });
 }
 const labels = (p: Post) => p.platforms.map((id) => PLATFORMS.find((x) => x.id === id)?.label ?? id);

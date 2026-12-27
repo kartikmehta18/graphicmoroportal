@@ -5,13 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, ClipboardList, LayoutDashboard, PenTool, Target, Zap, CalendarClock, ChevronDown, ChevronRight, Clock, FileText, Folder as FolderIcon, Inbox, List, LogOut, MessagesSquare, Moon, MoreHorizontal, Pencil, Plus, Search, Settings, Sun, Sunrise, Trash2, UserPlus, SunMedium, Layers, LayoutTemplate, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { LogoMark } from "@/components/ui/logo";
-import { ConfirmDialog, Menu, MenuItem, MenuSeparator } from "@/components/ui/overlay";
+import { Button } from "@/components/ui/controls";
+import { ConfirmDialog, Dialog, Menu, MenuItem, MenuSeparator } from "@/components/ui/overlay";
 import { NewListDialog } from "@/features/templates/new-list-dialog";
 import { SaveTemplateDialog } from "@/features/templates/save-template-dialog";
 import { signOut } from "@/lib/auth-context";
 import { cn } from "@/lib/cn";
 import { APP_NAME, COLORS } from "@/lib/constants";
-import { createFolder, createSpace, deleteFolder, deleteList, deleteSpace, updateFolder, updateList, updateSpace } from "@/lib/data/spaces";
+import { createFolder, createSpace, deleteFolder, deleteList, deleteSpace, othersTasks, updateFolder, updateList, updateSpace } from "@/lib/data/spaces";
 import { useHref } from "@/lib/nav";
 import type { Folder, Space, TaskList } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -57,7 +58,7 @@ type Dlg =
   | { kind: "delete"; what: "space" | "folder" | "list"; id: string; name: string };
 
 export function Sidebar() {
-  const { workspace, wid, uid, person, isAdmin, notifications, channels, isUnread, spaces, folders, lists, tasks, isDone } = useWorkspace();
+  const { workspace, wid, uid, person, isAdmin, mayDelete, notifications, channels, isUnread, spaces, folders, lists, tasks, isDone } = useWorkspace();
   const { openSearch, newTask } = useShell();
   const { theme, toggle } = useTheme();
   const path = usePathname();
@@ -80,7 +81,9 @@ export function Sidebar() {
   ];
   const open = new Map<string, number>();
   tasks.forEach((t) => { if (!t.parentId && !isDone(t)) open.set(t.listId, (open.get(t.listId) ?? 0) + 1); });
-  const mayDelete = (createdBy: string) => isAdmin || createdBy === uid;
+  /** Tasks in a list or space that only an admin may delete. */
+  const othersIn = (d: { what: string; id: string }) => (isAdmin || d.what === "folder" ? 0 : inside(d).filter((t) => t.createdBy !== uid).length);
+  const inside = (d: { what: string; id: string }) => tasks.filter((t) => (d.what === "space" ? t.spaceId : t.listId) === d.id);
 
   const more = (label: string, items: ReactNode) => (
     <Menu label={label} align="start" trigger={(p) => <button type="button" {...p} aria-label={label} className={cn(TINY, "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100")}><MoreHorizontal className="size-4" aria-hidden /></button>}>{items}</Menu>
@@ -91,7 +94,7 @@ export function Sidebar() {
         <MenuItem icon={Plus} onSelect={() => newTask({ listId: l.id })}>New task</MenuItem>
         <MenuItem icon={Pencil} onSelect={() => setDlg({ kind: "rename", what: "list", id: l.id, name: l.name })}>Rename</MenuItem>
         <MenuItem icon={LayoutTemplate} onSelect={() => setDlg({ kind: "template", id: l.id, name: l.name })}>Save as template</MenuItem>
-        {mayDelete(l.createdBy) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDlg({ kind: "delete", what: "list", id: l.id, name: l.name })}>Delete list</MenuItem></>}
+        {mayDelete(l) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDlg({ kind: "delete", what: "list", id: l.id, name: l.name })}>Delete list</MenuItem></>}
       </>)}>
         <List className="size-4 shrink-0 opacity-70" aria-hidden /><span className="truncate">{l.name}</span>
         {!!open.get(l.id) && <span className="ml-auto text-xs tabular-nums opacity-70" aria-label={`${open.get(l.id)} open tasks`}>{open.get(l.id)}</span>}
@@ -109,7 +112,7 @@ export function Sidebar() {
           {more(`Options for ${f.name}`, <>
             <MenuItem icon={Plus} onSelect={() => setDlg({ kind: "list", spaceId: f.spaceId, folderId: f.id })}>New list</MenuItem>
             <MenuItem icon={Pencil} onSelect={() => setDlg({ kind: "rename", what: "folder", id: f.id, name: f.name })}>Rename</MenuItem>
-            {mayDelete(f.createdBy) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDlg({ kind: "delete", what: "folder", id: f.id, name: f.name })}>Delete folder</MenuItem></>}
+            {mayDelete(f) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDlg({ kind: "delete", what: "folder", id: f.id, name: f.name })}>Delete folder</MenuItem></>}
           </>)}
         </div>
         {isOpen && <ul>{lists.filter((l) => l.folderId === f.id).map((l) => listRow(l, true))}</ul>}
@@ -125,7 +128,7 @@ export function Sidebar() {
             <MenuItem icon={List} onSelect={() => setDlg({ kind: "list", spaceId: s.id, folderId: null })}>New list</MenuItem>
             <MenuItem icon={FolderIcon} onSelect={() => setDlg({ kind: "folder", spaceId: s.id, folderId: null })}>New folder</MenuItem>
             <MenuItem icon={Pencil} onSelect={() => setDlg({ kind: "rename", what: "space", id: s.id, name: s.name, color: s.color })}>Rename or recolor</MenuItem>
-            {mayDelete(s.createdBy) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDlg({ kind: "delete", what: "space", id: s.id, name: s.name })}>Delete space</MenuItem></>}
+            {mayDelete(s) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDlg({ kind: "delete", what: "space", id: s.id, name: s.name })}>Delete space</MenuItem></>}
           </>)}
           <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${s.name}`} className={TINY} onClick={() => setClosed({ ...closed, [s.id]: isOpen })}>{isOpen ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}</button>
         </>}>
@@ -178,13 +181,16 @@ export function Sidebar() {
       {dlg?.kind === "list" && <NewListDialog spaceId={dlg.spaceId} folderId={dlg.folderId} onClose={() => setDlg(null)} onCreated={(id) => router.push(href(`l/${id}`))} />}
       {dlg?.kind === "template" && <SaveTemplateDialog kind="list" name={dlg.name} tasks={tasks.filter((t) => t.listId === dlg.id && !t.parentId)} onClose={() => setDlg(null)} />}
       {dlg?.kind === "rename" && <NameDialog title={`Rename ${dlg.what}`} initial={dlg.name} initialColor={dlg.color} submitLabel="Save" onClose={() => setDlg(null)} onSubmit={(name, color) => dlg.what === "space" ? updateSpace(wid, dlg.id, { name, color }) : dlg.what === "folder" ? updateFolder(wid, dlg.id, { name }) : updateList(wid, dlg.id, { name })} />}
-      {dlg?.kind === "delete" && (
+      {dlg?.kind === "delete" && othersIn(dlg) > 0 && (
+        <Dialog title={`You can’t delete ${dlg.name}`} onClose={() => setDlg(null)} footer={<Button data-autofocus onClick={() => setDlg(null)}>Close</Button>}><p className="text-sm text-ink-2">{othersTasks(othersIn(dlg))}</p></Dialog>
+      )}
+      {dlg?.kind === "delete" && !othersIn(dlg) && (
         <ConfirmDialog title={`Delete ${dlg.name}?`} confirmLabel={`Delete ${dlg.what}`} onClose={() => setDlg(null)} onConfirm={async () => {
           const here = dlg.what === "list" ? at(`l/${dlg.id}`) : dlg.what === "space" && (at(`s/${dlg.id}`) || lists.some((l) => l.spaceId === dlg.id && at(`l/${l.id}`)));
           await (dlg.what === "space" ? deleteSpace : dlg.what === "folder" ? deleteFolder : deleteList)(wid, dlg.id);
           if (here) router.push(href("today"));
         }}>
-          {dlg.what === "folder" ? "The lists inside stay and move up into the space." : `This permanently deletes ${tasks.filter((t) => (dlg.what === "space" ? t.spaceId : t.listId) === dlg.id).length} tasks for everyone. It can’t be undone.`}
+          {dlg.what === "folder" ? "The lists inside stay and move up into the space." : `This permanently deletes ${inside(dlg).length} tasks for everyone. It can’t be undone.`}
         </ConfirmDialog>
       )}
     </nav>

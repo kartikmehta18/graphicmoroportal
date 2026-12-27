@@ -9,9 +9,9 @@ import { POST as deleteWorkspaceRoute } from "@/app/api/workspace/delete/route";
 import { createChannel, deleteChannel, deleteMessage, markChannelRead, messagesCol, openDm, repliesCol, sendMessage, sendReply, setChannelMember, toggleReaction, updateChannel } from "@/lib/data/chat";
 import { col, ref, wsRef } from "@/lib/data/core";
 import { createDocument, deleteDocument, updateDocument } from "@/lib/data/docs";
-import { createPost, publishPostNow, updatePost } from "@/lib/data/posts";
-import { createFolder, createList, createSpace, deleteSpace } from "@/lib/data/spaces";
-import { addComment, commentsCol, createTask, deleteComment, deleteTask, moveTask, setStatus, toggleAssignee } from "@/lib/data/tasks";
+import { createPost, deletePost, publishPostNow, updatePost } from "@/lib/data/posts";
+import { createFolder, createList, createSpace, deleteList, deleteSpace } from "@/lib/data/spaces";
+import { addComment, commentsCol, createTask, deleteComment, deleteTask, moveTask, setStatus, toggleAssignee, updateTask } from "@/lib/data/tasks";
 import { addTime, startTimer, stopTimer } from "@/lib/data/time";
 import { reactToUpdate, saveDailyUpdate } from "@/lib/data/updates";
 import { acceptInvite, createWorkspace, deleteWorkspace, ensureProfile, getMyInvite, inviteMember, removeMember, setRole, updateMyMember, updateWorkspace } from "@/lib/data/workspaces";
@@ -48,6 +48,7 @@ async function team() {
   return wid;
 }
 const denied = { code: "permission-denied" };
+const open: Status = { id: "todo", name: "To do", color: "#000", kind: "open" };
 const done: Status = { id: "done", name: "Done", color: "#000", kind: "done" };
 
 beforeAll(() => {
@@ -114,6 +115,66 @@ describe("data functions with the rules in force", () => {
     expect((await all(wid, "tasks")).length).toBe(0);
     await deleteSpace(wid, spaceId);
     expect((await all<{ spaceId: string }>(wid, "lists")).some((l) => l.spaceId === spaceId)).toBe(false);
+  });
+
+  it("members delete only what they made, and lists that hold other people's tasks wait for an admin", async () => {
+    const wid = await team();
+    const { spaceId, listId } = await createSpace(wid, "Mia's space", "#000");
+    const own = await createTask(wid, { listId, spaceId, title: "Mia's", statusId: "todo" });
+    const post = await createPost(wid, { title: "Mia's", body: "", platforms: ["team"], status: "draft", scheduledAt: null, channelId: null, ownerId: uids.olga, mediaUrl: "" });
+    await addComment(wid, await one<Task>(wid, "tasks", own), "From Mia", []);
+    await be("olga");
+    const hers = await createTask(wid, { listId, spaceId, title: "Olga's", statusId: "todo" });
+    const sub = await createTask(wid, { listId, spaceId, title: "Olga's step", statusId: "todo", parentId: own });
+    await addComment(wid, await one<Task>(wid, "tasks", own), "From Olga", []);
+    const herPost = await createPost(wid, { title: "Olga's", body: "", platforms: ["team"], status: "draft", scheduledAt: null, channelId: null, ownerId: uids.mia, mediaUrl: "" });
+    await be("mia");
+    await expect(deleteTask(wid, hers)).rejects.toMatchObject(denied);
+    await expect(deletePost(wid, herPost)).rejects.toMatchObject(denied);
+    await expect(deleteList(wid, listId)).rejects.toThrow("2 tasks in here were made by other people");
+    await expect(deleteSpace(wid, spaceId)).rejects.toThrow("Ask an admin");
+    expect((await all(wid, "tasks")).length).toBe(3);
+    await deleteTask(wid, own);
+    expect((await all<Task>(wid, "tasks")).map((t) => t.id)).toEqual([hers]);
+    // Nothing of it stays behind, also not what other people wrote.
+    for (const t of [own, sub]) for (const kind of ["comments", "activity"]) expect((await admin.collection(`workspaces/${wid}/tasks/${t}/${kind}`).get()).size).toBe(0);
+    await deletePost(wid, post);
+    await be("olga");
+    await deletePost(wid, herPost);
+    await deleteSpace(wid, spaceId);
+    expect((await all(wid, "tasks")).length).toBe(0);
+  });
+
+  it("a task with many subtasks is deleted completely", async () => {
+    const wid = await team();
+    const { spaceId, listId } = await createSpace(wid, "Big", "#000");
+    const id = await createTask(wid, { listId, spaceId, title: "Big", statusId: "todo" });
+    await be("olga");
+    const subs = await Promise.all(Array.from({ length: 40 }, (_, i) => createTask(wid, { listId, spaceId, title: `Step ${i}`, statusId: "todo", parentId: id })));
+    await be("mia");
+    await deleteTask(wid, id);
+    expect((await all(wid, "tasks")).length).toBe(0);
+    expect((await Promise.all(subs.map((s) => admin.collection(`workspaces/${wid}/tasks/${s}/activity`).get()))).every((x) => x.empty)).toBe(true);
+  });
+
+  it("a teammate finishes and reopens a repeating task, and it stays with whoever made it", async () => {
+    const wid = await team();
+    await be("olga");
+    const { spaceId, listId } = await createSpace(wid, "Weekly", "#000");
+    const id = await createTask(wid, { listId, spaceId, title: "Report", statusId: "todo", dueDate: "2026-01-05" });
+    await createTask(wid, { listId, spaceId, title: "Numbers", statusId: "todo", parentId: id });
+    await updateTask(wid, id, { recurrence: { every: 1, unit: "week", weekdays: [], from: "schedule", until: null } });
+    await be("mia");
+    await setStatus(wid, await one<Task>(wid, "tasks", id), done);
+    expect(await one<Task>(wid, "tasks", `${id}-r1`)).toMatchObject({ createdBy: uids.olga, repeatOf: id, title: "Report" });
+    await expect(deleteTask(wid, `${id}-r1`)).rejects.toMatchObject(denied);
+    await setStatus(wid, await one<Task>(wid, "tasks", id), open);
+    expect((await all<Task>(wid, "tasks")).map((t) => t.title).sort()).toEqual(["Numbers", "Report"]);
+    expect((await one<Task>(wid, "tasks", id)).recurrence).toMatchObject({ unit: "week" });
+    // Again, and one more round after it.
+    await setStatus(wid, await one<Task>(wid, "tasks", id), done);
+    await setStatus(wid, await one<Task>(wid, "tasks", `${id}-r1`), done);
+    expect(await one<Task>(wid, "tasks", `${id}-r2`)).toMatchObject({ createdBy: uids.olga, repeatOf: `${id}-r1` });
   });
 
   it("chat: counters stay right and a deleted channel takes its messages with it", async () => {

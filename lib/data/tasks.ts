@@ -4,7 +4,7 @@ import type { TaskEvent } from "../automation/engine";
 import { db } from "../firebase";
 import { fromSnap } from "../live";
 import type { Status, Task } from "../types";
-import { col, me, newRef, now, ref } from "./core";
+import { col, deleteAll, me, newRef, now, ref } from "./core";
 import { foreignFields, withoutFields } from "./fields";
 import { notify } from "./notifications";
 import { nextNotice, saveRepeatingStatus } from "./repeat";
@@ -85,20 +85,19 @@ export async function moveTask(wid: string, task: Task, target: { listId: string
   await b.commit();
 }
 
-/** Deletes the task, its subtasks, and their comments and history. */
+/** The most tasks whose comments and history go in one write: the rules look each task up, and may only look up 20 documents. */
+const TASKS_AT_ONCE = 15;
+/** Deletes the task, its subtasks, and their comments and history. Only whoever made the task, or an admin, may. */
 export async function deleteTask(wid: string, id: string) {
   const subs = (await getDocs(query(col(wid, "tasks"), where("parentId", "==", id)))).docs.map((d) => d.id);
-  const refs = (await Promise.all([id, ...subs].map(async (t) => {
-    const [c, a] = await Promise.all([getDocs(commentsCol(wid, t)), getDocs(activityCol(wid, t))]);
-    // Only a comment's author or an admin may delete it, so other people's comments are left behind.
-    const mine = c.docs.filter((d) => d.data().authorId === me().uid);
-    return [...mine, ...a.docs].map((d) => d.ref).concat(ref(wid, "tasks", t));
-  }))).flat();
-  for (let i = 0; i < refs.length; i += 400) {
-    const b = writeBatch(db);
-    refs.slice(i, i + 400).forEach((r) => b.delete(r));
-    await b.commit();
-  }
+  const all = [...subs, id]; // the task itself last: the right to delete its subtasks comes from it
+  const extras = await Promise.all(all.map(async (t) =>
+    (await Promise.all([getDocs(commentsCol(wid, t)), getDocs(activityCol(wid, t))])).flatMap((s) => s.docs.map((d) => d.ref))));
+  // The rules only let go of comments and history once their task is gone.
+  await deleteAll(all.map((t) => ref(wid, "tasks", t)));
+  try {
+    for (let i = 0; i < extras.length; i += TASKS_AT_ONCE) await deleteAll(extras.slice(i, i + TASKS_AT_ONCE).flat());
+  } catch (e) { console.warn("The task is deleted, but some of its comments or history are still stored", e); }
 }
 
 export async function addComment(wid: string, task: Task, text: string, mentions: string[]) {

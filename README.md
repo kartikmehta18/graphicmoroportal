@@ -129,6 +129,10 @@ On your own server: run `npm run build`, then `npm start` behind HTTPS, with the
 
 Afterwards add the new address to the authorized domains (step 2).
 
+## Who can delete
+
+Tasks and posts can be deleted by the person who made them and by admins. A repeating task stays with whoever made the first one. Lists and spaces can also be deleted by whoever made them, unless they hold tasks made by other people: then only an admin can. Everyone on the team can still edit tasks and posts.
+
 ## Notifications
 
 The app can tell people about daily updates, posts, messages and tasks, also when its tab is closed.

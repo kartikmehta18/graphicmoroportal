@@ -12,7 +12,7 @@ import type { Task } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
 
 export function TaskMenu({ task }: { task: Task }) {
-  const { wid, tasks, isDone, statusesOf } = useWorkspace();
+  const { wid, tasks, isDone, statusesOf, mayDeleteTask } = useWorkspace();
   const href = useHref();
   const [dialog, setDialog] = useState<"move" | "delete" | "template" | null>(null);
   const subs = tasks.filter((t) => t.parentId === task.id);
@@ -51,8 +51,7 @@ export function TaskMenu({ task }: { task: Task }) {
         <MenuItem icon={Copy} onSelect={() => void duplicate()}>Duplicate</MenuItem>
         {!task.parentId && <MenuItem icon={FolderInput} onSelect={() => setDialog("move")}>Move to another list</MenuItem>}
         {!task.parentId && <MenuItem icon={LayoutTemplate} onSelect={() => setDialog("template")}>Save as template</MenuItem>}
-        <MenuSeparator />
-        <MenuItem icon={Trash2} danger onSelect={() => setDialog("delete")}>Delete task</MenuItem>
+        {mayDeleteTask(task) && <><MenuSeparator /><MenuItem icon={Trash2} danger onSelect={() => setDialog("delete")}>Delete task</MenuItem></>}
       </Menu>
       {dialog === "move" && <MoveDialog task={task} hasSubtasks={subs.length > 0} onClose={() => setDialog(null)} />}
       {dialog === "template" && <SaveTemplateDialog kind="task" name={task.title} tasks={[task]} onClose={() => setDialog(null)} />}
