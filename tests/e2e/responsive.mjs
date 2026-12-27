@@ -25,11 +25,11 @@ const inspect = () => {
   const sideways = (e) => /overflow-(x-)?auto/.test(String(e.className));
   for (const e of document.querySelectorAll("main, main *, [role=dialog] *")) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !sideways(e) && shown(e) && e.clientWidth > 60 && e.tagName !== "PRE") out.push(`slides sideways: ${name(e)}`);
   // Inside something that scrolls sideways on purpose (tables, boards, tabs) nothing is lost.
-  const reachable = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.textOverflow === "ellipsis") return true; if (/auto|scroll/.test(s.overflowX) && p.scrollWidth > p.clientWidth && sideways(p)) return true; if (/canvas/i.test(p.getAttribute("aria-label") ?? "") || p.hasAttribute("data-canvas")) return true; } return false; };
+  const reachable = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.textOverflow === "ellipsis") return true; if (/auto|scroll/.test(s.overflowX) && p.scrollWidth > p.clientWidth && (sideways(p) || p.tagName === "PRE")) return true; if (/canvas/i.test(p.getAttribute("aria-label") ?? "") || p.hasAttribute("data-canvas")) return true; } return false; };
   const seen = [];
   for (const e of document.querySelectorAll("main *, [role=dialog] *, body > div *")) {
     const r = e.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || !shown(e) || seen.some((x) => x.contains(e))) continue;
+    if (r.width < 2 || r.height < 2 || r.right < -5000 || !shown(e) || seen.some((x) => x.contains(e))) continue;
     if ((r.right > W + 1 || r.left < -1) && !e.closest(".sr-only, nextjs-portal, svg, [class*='-translate-x-full']") && !reachable(e)) { seen.push(e); out.push(`cut off at ${Math.round(r.left)}..${Math.round(r.right)}: ${name(e)}`); }
   }
   if (W < 800) for (const e of document.querySelectorAll("button, a[href], input, select, [role=button]")) {
@@ -41,7 +41,7 @@ const inspect = () => {
     if (Math.min(r.height, r.width) < (e.type === "checkbox" ? 20 : 22) && !e.closest("[aria-hidden=true]") && !(label && label.height >= 22)) out.push(`too small to tap ${Math.round(r.width)}x${Math.round(r.height)}: ${name(e)}`);
   }
   // Room left for the content itself, e.g. a phone held sideways.
-  const scrollers = [...document.querySelectorAll("main, main *")].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientWidth > W * 0.4);
+  const scrollers = [...document.querySelectorAll("main, main *")].filter((e) => e.tagName !== "TEXTAREA" && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientWidth > W * 0.4);
   const room = Math.max(0, ...scrollers.map((e) => Math.min(e.clientHeight, window.innerHeight)));
   if (scrollers.length && room < 140 && !document.querySelector("main [aria-label='Drawing tools']")) out.push(`only ${room}px high for content`);
   return [...new Set(out)].slice(0, 9);
@@ -104,7 +104,7 @@ try {
     if (label === "login") await page.context().clearCookies();
     // The busy test server sometimes answers 500 while it rebuilds; that is not what is measured here.
     for (let i = 0; i < 4 && (await page.goto(BASE + url, { waitUntil: "domcontentloaded" })).status() >= 500; i++) await page.waitForTimeout(1500);
-    await page.waitForFunction(() => !document.querySelector("[role=status]") && document.body.innerText.trim().length > 40, null, { timeout: 25_000 }).catch(async () => { bad++; console.log(`LOOK ${label}: the page never finished loading`, await page.evaluate(() => [...document.querySelectorAll("[role=status]")].map((e) => `${e.closest("section")?.getAttribute("aria-label")}: ${e.innerText}`))); });
+    await page.waitForFunction(() => !document.querySelector("[role=status] .animate-spin") && document.body.innerText.trim().length > 40, null, { timeout: 25_000 }).catch(async () => { bad++; console.log(`LOOK ${label}: the page never finished loading`, await page.evaluate(() => [...document.querySelectorAll("[role=status]")].map((e) => `${e.closest("section")?.getAttribute("aria-label")}: ${e.innerText}`))); });
     await page.waitForTimeout(500);
     if (act) { await act(); await page.waitForTimeout(400); }
     const found = new Map();

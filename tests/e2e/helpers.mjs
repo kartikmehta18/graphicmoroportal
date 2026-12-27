@@ -33,4 +33,5 @@ export async function newWorkspace(page, name) {
   await page.waitForURL(/\/w\/[^/]+\/today/);
   return page.url().split("/w/")[1].split("/")[0];
 }
-export const stamp = () => Date.now().toString(36);
+// Test parts often start in the same millisecond, so the time alone is not unique.
+export const stamp = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

@@ -85,7 +85,8 @@ try {
   await press("Space", "ArrowUp", "ArrowUp", "Space");
   await until("moved to top", async () => (await task("Collect product shots")).order < (await task("Draft the brief")).order);
   const drag = async (from, to, dy = 0) => {
-    const a = await from.boundingBox(), b = await to.boundingBox();
+    let a, b; // a card that is being redrawn has no place for a moment
+    for (let i = 0; i < 30 && !(a && b); i++) { a = await from.boundingBox(); b = await to.boundingBox(); if (!a || !b) await p.waitForTimeout(100); }
     await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down();
     await p.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 3 });
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + dy, { steps: 12 }); await p.waitForTimeout(250);
