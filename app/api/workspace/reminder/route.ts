@@ -3,7 +3,7 @@ import { adminDb, caller } from "@/lib/server/admin";
 import { ApiError } from "@/lib/server/errors";
 import { readBody, respond } from "@/lib/server/http";
 import type { UpdateReminder, Workspace } from "@/lib/types";
-import { firstDay, isTime } from "@/lib/update-reminder";
+import { isTime } from "@/lib/update-reminder";
 
 const Body = z.strictObject({
   workspaceId: z.string().regex(/^[\w-]{1,64}$/),
@@ -21,7 +21,7 @@ export const POST = (req: Request) => respond(async () => {
   return db.runTransaction(async (tx) => {
     const ws = (await tx.get(ref)).data() as Workspace | undefined;
     if (!ws || !["owner", "admin"].includes(ws.roles[me.uid])) throw new ApiError(403, "Only admins can change the reminder.");
-    const updateReminder: UpdateReminder = { enabled, time, days: [...new Set(days)].sort(), from: firstDay(time, ws.timezone, Date.now()) };
+    const updateReminder: UpdateReminder = { enabled, time, days: [...new Set(days)].sort() };
     tx.update(ref, { updateReminder });
     return { ok: true };
   });

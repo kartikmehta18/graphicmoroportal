@@ -11,7 +11,7 @@ const FS = "http://127.0.0.1:8080/v1/projects/demo-gmupdates/databases/(default)
 const owner = { Authorization: "Bearer owner", "Content-Type": "application/json" };
 const outbox = async (to) => {
   const res = await fetch(`${FS}:runQuery`, { method: "POST", headers: owner, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "devOutbox" }], where: { fieldFilter: { field: { fieldPath: "to" }, op: "EQUAL", value: { stringValue: to } } } } }) });
-  return (await res.json()).filter((r) => r.document).map((r) => r.document.fields).filter((f) => f.key?.stringValue.startsWith("reminder/"));
+  return (await res.json()).filter((r) => r.document).map((r) => r.document.fields).filter((f) => f.key?.stringValue.startsWith("reminder"));
 };
 const token = async (email) => (await (await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=x", {
   method: "POST", headers: { "Content-Type": "application/json" },
@@ -47,17 +47,38 @@ try {
   check(await form.getByRole("button", { name: "Save reminder" }).isDisabled(), "a reminder needs a day");
   for (const d of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]) await form.getByRole("button", { name: d }).click();
   await form.getByLabel("Time").fill("00:00");
+  await asha.getByText("This time is already over today.").waitFor();
+  await snap(asha, "reminder-unsaved");
+  // Asha has posted, Ben has not. Nothing calls /api/cron here: the open page has to do it.
+  await asha.goto(page("updates"));
+  await asha.locator("textarea").first().fill("Finished the launch page");
+  await asha.getByRole("button", { name: /^Post/ }).first().click();
+  await asha.getByText("1 of 2 posted").waitFor();
+  await snap(asha, "updates-page");
+  await asha.goto(page("settings?tab=notifications"));
+  await on.click();
+  for (const d of ["Saturday", "Sunday"]) await form.getByRole("button", { name: d }).click();
+  await form.getByLabel("Time").fill("00:00");
   await form.getByRole("button", { name: "Save reminder" }).click();
-  await asha.getByText("Next reminder: Tomorrow at 12:00 am.").waitFor();
+  await asha.getByText(/Today’s reminder went to 1 person\. Next reminder: Tomorrow at 12:00 am\./).waitFor({ timeout: 100_000 });
   await snap(asha, "reminder-admin");
   step("an admin sets the time and days");
 
-  await cron();
-  check(!(await outbox(mail("ben"))).length, "a time that is over today does not go off at once");
+  check((await outbox(mail("ben"))).length === 1 && !(await outbox(mail("asha"))).length, "today's reminder went to Ben, who has not posted, and not to Asha");
+  await asha.getByRole("button", { name: "Send me a test" }).click();
+  await asha.getByText("Test email sent").waitFor();
+  await asha.getByText(/Notifications are off in your browsers/).waitFor();
+  check((await outbox(mail("asha"))).length === 1, "the test email went to Asha");
+  await snap(asha, "reminder-sent");
+  step("a time that is over goes out today, without a scheduler, and a test goes to the admin only");
   const [ashaT, benT] = await Promise.all([token(mail("asha")), token(mail("ben"))]);
   const good = { workspaceId: wid, enabled: true, time: "09:00", days: [1] };
-  const got = [await save(good), await save(good, benT), await save({ ...good, time: "25:00" }, ashaT), await save({ ...good, days: [] }, ashaT), await save({ ...good, days: [7] }, ashaT), await save({ ...good, from: "2020-01-01" }, ashaT)];
+  const got = [await save(good), await save(good, benT), await save({ ...good, time: "25:00" }, ashaT), await save({ ...good, days: [] }, ashaT), await save({ ...good, days: [7] }, ashaT), await save({ ...good, extra: 1 }, ashaT)];
   check(got.join() === "401,403,400,400,400,400", `refusals, got ${got}`);
+  const at = async (path, t) => (await fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify({ workspaceId: wid }) })).status;
+  const strangerT = await token(mail("stranger"));
+  const tries = [await at("/api/workspace/reminder/test", benT), await at("/api/workspace/reminder/test", strangerT), await at("/api/workspace/due", strangerT), await at("/api/workspace/due", benT)];
+  check(tries.join() === "403,403,403,200", `test and due, got ${tries}`);
   const direct = (t) => fetch(`${FS}/workspaces/${wid}?updateMask.fieldPaths=lastUpdateReminder`, { method: "PATCH", headers: { ...owner, Authorization: `Bearer ${t}` }, body: JSON.stringify({ fields: { lastUpdateReminder: { stringValue: "x" } } }) });
   check((await direct(ashaT)).status === 403, "browsers cannot write it themselves");
   await ben.goto(page("settings?tab=notifications"));
@@ -66,21 +87,12 @@ try {
   await snap(ben, "reminder-member");
   step("members and strangers can't change it");
 
-  // As if it had been saved yesterday.
-  const back = await fetch(`${FS}/workspaces/${wid}?updateMask.fieldPaths=updateReminder.from`, { method: "PATCH", headers: owner, body: JSON.stringify({ fields: { updateReminder: { mapValue: { fields: { from: { stringValue: "2020-01-01" } } } } } }) });
-  check(back.ok, "moved the start");
-  await asha.goto(page("updates"));
-  await asha.getByText("Automatic reminder: 12:00 am, every day.").waitFor();
-  await asha.locator("textarea").first().fill("Finished the launch page");
-  await asha.getByRole("button", { name: /^Post/ }).first().click();
-  await asha.getByText("1 of 2 posted").waitFor();
-  await snap(asha, "updates-page");
   const ran = await cron();
   console.log("  cron:", JSON.stringify(ran));
   await cron();
   const mails = await outbox(mail("ben"));
   check(mails.length === 1 && mails[0].text.stringValue.includes(`/w/${wid}/updates`), "Ben gets one email with a link");
-  check(!(await outbox(mail("asha"))).length, "Asha has posted, so she gets none");
+  check((await outbox(mail("asha"))).every((m) => m.key.stringValue.startsWith("reminder-test/")), "Asha has posted, so she only got her test");
   await ben.goto(page("inbox"));
   const item = ben.getByText("Time for your daily update");
   await item.first().waitFor();

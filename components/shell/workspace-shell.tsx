@@ -8,6 +8,7 @@ import { TaskPanel } from "@/features/tasks/task-panel";
 import { cn } from "@/lib/cn";
 import { rememberWorkspace } from "@/lib/data/workspaces";
 import { WorkspaceProvider } from "@/lib/workspace-context";
+import { DueWork } from "./due-work";
 import { NewTaskDialog } from "./new-task-dialog";
 import { NotificationPrompt } from "./notification-prompt";
 import { SearchDialog } from "./search-dialog";
@@ -57,6 +58,7 @@ function Frame({ wid, children }: { wid: string; children: ReactNode }) {
 
   return (
     <ShellContext value={actions}>
+      <DueWork />
       <div className="flex h-dvh overflow-hidden bg-rail lg:py-2 lg:pr-2">
         {drawer && <button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setDrawerFor(null)} />}
         <div className={cn("fixed inset-y-0 left-0 z-50 w-64 shrink-0 transition-transform lg:visible lg:static lg:translate-x-0", drawer ? "translate-x-0" : "invisible -translate-x-full")}><Sidebar /></div>

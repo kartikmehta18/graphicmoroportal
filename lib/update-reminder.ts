@@ -1,7 +1,7 @@
 import { fromDay, localTime, shiftDay } from "./dates";
 import type { Day, UpdateReminder, Workspace } from "./types";
 
-export const DEFAULT_REMINDER: Pick<UpdateReminder, "enabled" | "time" | "days"> = { enabled: false, time: "18:00", days: [1, 2, 3, 4, 5] };
+export const DEFAULT_REMINDER: UpdateReminder = { enabled: false, time: "18:00", days: [1, 2, 3, 4, 5] };
 /** In the order people read a week. `id` is the same as Date.getDay(). */
 export const WEEK = [
   { id: 1, short: "Mon", name: "Monday" }, { id: 2, short: "Tue", name: "Tuesday" }, { id: 3, short: "Wed", name: "Wednesday" }, { id: 4, short: "Thu", name: "Thursday" },
@@ -25,10 +25,10 @@ export function daysLabel(days: number[]): string {
 type Source = Pick<Workspace, "timezone" | "updateReminder">;
 const passed = (r: Pick<UpdateReminder, "time">, now: { hour: number; minute: number }) => `${String(now.hour).padStart(2, "0")}:${String(now.minute).padStart(2, "0")}` >= r.time;
 
-/** The first day a reminder saved now can go out: a time that is already over today starts tomorrow, not at once. */
-export function firstDay(time: string, timezone: string, now: number): Day {
+/** Whether today is one of the days and the time is already over: saving that sends today's reminder at once. */
+export function isOverToday(r: UpdateReminder, timezone: string, now: number): boolean {
   const t = localTime(now, timezone);
-  return passed({ time }, t) ? shiftDay(t.day, 1) : t.day;
+  return r.enabled && r.days.includes(fromDay(t.day).getDay()) && passed(r, t);
 }
 /** Names one reminder, so the same day can get another one only after an admin picks another time. */
 export const reminderKey = (day: Day, time: string) => `${day}_${time.replace(":", "")}`;
@@ -38,15 +38,20 @@ export function reminderDue(ws: Source & Pick<Workspace, "lastUpdateReminder">, 
   const r = ws.updateReminder;
   if (!r?.enabled) return null;
   const t = localTime(now, ws.timezone);
-  if (t.day < r.from || !r.days.includes(fromDay(t.day).getDay()) || !passed(r, t)) return null;
+  if (!isOverToday(r, ws.timezone, now)) return null;
   return ws.lastUpdateReminder === reminderKey(t.day, r.time) ? null : t.day;
 }
 /** The day of the next reminder that has not come up yet. */
 export function nextReminder(ws: Source, now: number): Day | null {
   const r = ws.updateReminder;
   if (!r?.enabled || !r.days.length) return null;
-  const today = firstDay(r.time, ws.timezone, now);
-  let day = r.from > today ? r.from : today;
+  const t = localTime(now, ws.timezone);
+  let day = passed(r, t) ? shiftDay(t.day, 1) : t.day;
   while (!r.days.includes(fromDay(day).getDay())) day = shiftDay(day, 1);
   return day;
+}
+/** How many people today's reminder went to, or null when it has not gone out. */
+export function sentToday(ws: Source & Pick<Workspace, "lastUpdateReminder" | "lastUpdateReminderCount">, now: number): number | null {
+  const r = ws.updateReminder;
+  return r?.enabled && ws.lastUpdateReminder === reminderKey(localTime(now, ws.timezone).day, r.time) ? ws.lastUpdateReminderCount ?? 0 : null;
 }

@@ -10,7 +10,7 @@ import { verifiedAddresses } from "./admin";
 import { digestDue, digestFor, openTasks } from "./digest";
 import { appUrl, emailReady, sendEmail, type Email } from "./email";
 import { ApiError } from "./errors";
-import { pushFromJob } from "./push";
+import { pushFromJob, pushNotifications } from "./push";
 import { digestEmail, oneLine, postDueEmail, postPublishedEmail, updateReminderEmail } from "./templates";
 import { reminderDue, reminderKey } from "../update-reminder";
 
@@ -26,11 +26,12 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const rows = <T>(s: QuerySnapshot) => s.docs.map((d) => ({ ...d.data(), id: d.id }) as T);
 
 /** Scheduled work. Safe to run twice or at the same time: every step is claimed in a transaction first. */
-export async function runJobs(db: Firestore, now: number, onlyWorkspace?: string): Promise<JobCounts> {
+export async function runJobs(db: Firestore, now: number, onlyWorkspace?: string, { automations = true } = {}): Promise<JobCounts> {
   const c: JobCounts = { published: 0, reminded: 0, digests: 0, updateReminders: 0, dueNotices: 0, automations: 0, emails: 0, emailsFailed: 0, errors: 0, ms: 0 };
   const start = Date.now();
   const failed: string[] = [];
   for (const [name, job] of [["posts", duePosts], ["update reminders", updateReminders], ["digests", digests], ["automations", dueAutomations]] as const) {
+    if (name === "automations" && !automations) continue;
     try { await job(db, now, c, onlyWorkspace); } catch (e) {
       c.errors++;
       failed.push(name);
@@ -176,6 +177,31 @@ const noteOnce = (wsRef: DocumentReference, id: string, n: Pick<Notification, "r
   wsRef.collection("notifications").doc(id).create({ ...n, actorId: n.recipientId, read: false, createdAt: FieldValue.serverTimestamp() })
     .then(() => true, (e: { code?: number }) => { if (e.code === 6) return false; throw e; });
 
+const REMINDER = { kind: "reminder", title: "Time for your daily update", body: "Share what you finished, what is next and anything in the way.", href: "updates" } as const;
+const reminderMail = (ws: Workspace, name: string | undefined, day: string) =>
+  updateReminderEmail({ workspace: ws.name, name: name ?? "there", dayLabel: format(fromDay(day), "EEEE, d MMMM"), url: `${appUrl()}/w/${ws.id}/updates` });
+
+/** The same reminder for one person, whether or not they posted. A text says why a way did not work. */
+export async function testReminder(db: Firestore, ws: Workspace, uid: string, now: number): Promise<{ email: string | null; notification: string | null }> {
+  const wsRef = db.doc(`workspaces/${ws.id}`);
+  const id = `reminder_test_${uid}_${now}`;
+  await noteOnce(wsRef, id, { recipientId: uid, ...REMINDER });
+  const [result] = await pushNotifications(db, ws.id, [id], { now });
+  const notification = result === "sent" ? null
+    : result === "no-device" ? "Notifications are off in your browsers. Turn them on below."
+    : result === "turned-off" ? "You turned off “Update reminder” notifications below."
+    : result === "quiet" ? "These are your quiet hours, so it only went to your inbox."
+    : "The notification could not be sent. Turn notifications off and on again below.";
+  const mail = async () => {
+    const [to, member] = await Promise.all([verifiedAddresses([uid]).then((m) => m.get(uid)), wsRef.collection("members").doc(uid).get()]);
+    if (!to) return "Your account has no confirmed email address.";
+    await sendEmail({ to, key: `reminder-test/${ws.id}-${uid}-${now}`, ...reminderMail(ws, (member.data() as Member | undefined)?.name, localTime(now, ws.timezone).day) });
+    return null;
+  };
+  const email = await mail().catch((e: unknown) => { if (e instanceof ApiError) return e.message; throw e; });
+  return { email, notification };
+}
+
 async function updateReminders(db: Firestore, now: number, c: JobCounts, only?: string) {
   const all = await db.collection("workspaces").where("updateReminder.enabled", "==", true).get();
   for (const d of all.docs) {
@@ -205,7 +231,7 @@ async function remindWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentRefe
   const notes: string[] = [];
   for (const uid of missing) {
     const id = `reminder_${key}_${uid}`;
-    if (await noteOnce(wsRef, id, { recipientId: uid, kind: "reminder", title: "Time for your daily update", body: "Share what you finished, what is next and anything in the way.", href: "updates" })) { c.updateReminders++; notes.push(id); }
+    if (await noteOnce(wsRef, id, { recipientId: uid, ...REMINDER })) { c.updateReminders++; notes.push(id); }
   }
   await pushFromJob(db, ws.id, { notes }, now);
 
@@ -219,7 +245,7 @@ async function remindWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentRefe
       if (!to || !readPrefs(profiles[i]?.data()?.prefs).emailReminder) continue;
       const ok = await deliver(c, {
         to, key: `reminder/${ws.id}-${uid}-${key}`,
-        ...updateReminderEmail({ workspace: ws.name, name: names.get(uid) ?? "there", dayLabel: format(fromDay(day), "EEEE, d MMMM"), url: `${appUrl()}/w/${ws.id}/updates` }),
+        ...reminderMail(ws, names.get(uid), day),
       });
       if (ok) await runRef.update({ sent: FieldValue.arrayUnion(uid) }); else unsent++;
     }
@@ -228,7 +254,7 @@ async function remindWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentRefe
   if (unsent && run.attempts < MAX_ATTEMPTS) return; // retried once the lease runs out
   const b = db.batch();
   b.update(runRef, { finished: true });
-  b.update(wsRef, { lastUpdateReminder: key });
+  b.update(wsRef, { lastUpdateReminder: key, lastUpdateReminderCount: missing.length });
   await b.commit();
 }
 

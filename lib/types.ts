@@ -54,9 +54,11 @@ export interface Workspace {
   /** Hour (0-23, workspace timezone) when the daily digest email goes out. */
   digestHour: number;
   digestEnabled: boolean;
-  /** Missing until an admin sets it. Only the server writes these two. */
+  /** Missing until an admin sets it. Only the server writes these three. */
   updateReminder?: UpdateReminder;
+  /** The latest reminder that went out, and how many people it was for. */
   lastUpdateReminder?: string;
+  lastUpdateReminderCount?: number;
   createdAt: number;
 }
 /** When everyone who has not posted a daily update is reminded, on the workspace's own clock. */
@@ -64,8 +66,6 @@ export interface UpdateReminder {
   enabled: boolean;
   time: string; // "HH:mm"
   days: number[]; // 0 is Sunday, as in Date.getDay()
-  /** No reminder before this day. */
-  from: Day;
 }
 
 export interface Member {

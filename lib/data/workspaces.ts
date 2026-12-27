@@ -50,9 +50,12 @@ export async function createWorkspace(name: string): Promise<string> {
 export const updateWorkspace = (wid: string, patch: Partial<Pick<Workspace, "name" | "color" | "timezone" | "digestHour" | "digestEnabled">>) =>
   updateDoc(wsRef(wid), patch);
 
-/** Admins only. The server works out from which day it counts. */
-export const saveUpdateReminder = (wid: string, r: Pick<UpdateReminder, "enabled" | "time" | "days">) =>
+/** Admins only. */
+export const saveUpdateReminder = (wid: string, r: UpdateReminder) =>
   callApi("/api/workspace/reminder", { workspaceId: wid, enabled: r.enabled, time: r.time, days: r.days });
+/** Admins only. Sends the reminder to yourself. The texts say why one of the two did not work; null means it did. */
+export const testUpdateReminder = (wid: string) => callApi<{ email: string | null; notification: string | null }>("/api/workspace/reminder/test", { workspaceId: wid });
+export const runDueWork = (wid: string) => callApi("/api/workspace/due", { workspaceId: wid });
 
 export interface ClearRequest { from: Day | null; to: Day; kinds: ClearKind[] }
 /** Owner only. How many items clearing would delete. */

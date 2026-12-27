@@ -109,6 +109,8 @@ What gets sent: invitations, assigned tasks, mentions, the reminder to post a da
 
 Something has to call `/api/cron` regularly. Each call publishes posts that are due, sends reminders, and sends the daily digest once the hour set under **Settings > Workspace** has passed. At the time an admin set under **Settings > Notifications**, it also reminds everyone who has not posted a daily update. Calling it often is safe: nothing is sent twice.
 
+While anyone has the app open, their browser also asks the server to send what is due, about every 5 minutes, and within a minute for the update reminder. That covers everything except automations with a due date. When nobody has the app open, only the scheduler below keeps the times.
+
 First set `CRON_SECRET` to a long random text. This makes one:
 
 ```

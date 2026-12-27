@@ -1,11 +1,12 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { adminAuth, adminDb } from "@/lib/server/admin";
-import { runJobs } from "@/lib/server/jobs";
-import { clockLabel, daysLabel, firstDay, nextReminder, reminderDue } from "@/lib/update-reminder";
+import { runJobs, testReminder } from "@/lib/server/jobs";
+import type { Workspace } from "@/lib/types";
+import { clockLabel, daysLabel, isOverToday, nextReminder, reminderDue, sentToday } from "@/lib/update-reminder";
 
 const at = (iso: string) => Date.parse(iso);
-const weekdays = { enabled: true, time: "18:05", days: [1, 2, 3, 4, 5], from: "2026-01-01" };
+const weekdays = { enabled: true, time: "18:05", days: [1, 2, 3, 4, 5] };
 const india = { timezone: "Asia/Kolkata", updateReminder: weekdays };
 
 describe("when a reminder is due", () => {
@@ -15,19 +16,21 @@ describe("when a reminder is due", () => {
     expect(reminderDue(india, at("2026-01-05T18:29:00Z"))).toBe("2026-01-05"); // 23:59
     expect(reminderDue(india, at("2026-01-05T18:30:00Z"))).toBeNull(); // Tuesday 00:00
   });
-  it("skips other days, days before it was set, and when it is off or done", () => {
+  it("skips other days, and when it is off or done", () => {
     const now = at("2026-01-05T13:00:00Z");
     expect(reminderDue(india, at("2026-01-04T13:00:00Z"))).toBeNull(); // Sunday
     expect(reminderDue({ ...india, updateReminder: { ...weekdays, days: [0] } }, at("2026-01-04T13:00:00Z"))).toBe("2026-01-04");
-    expect(reminderDue({ ...india, updateReminder: { ...weekdays, from: "2026-01-06" } }, now)).toBeNull();
     expect(reminderDue({ ...india, updateReminder: { ...weekdays, enabled: false } }, now)).toBeNull();
     expect(reminderDue({ timezone: "UTC" }, now)).toBeNull();
     expect(reminderDue({ ...india, lastUpdateReminder: "2026-01-05_1805" }, now)).toBeNull();
     expect(reminderDue({ ...india, lastUpdateReminder: "2026-01-05_0900" }, now)).toBe("2026-01-05"); // moved to a later time
   });
-  it("starts tomorrow when today's time is already over", () => {
-    expect(firstDay("18:05", "Asia/Kolkata", at("2026-01-05T12:34:00Z"))).toBe("2026-01-05");
-    expect(firstDay("18:05", "Asia/Kolkata", at("2026-01-05T12:35:00Z"))).toBe("2026-01-06");
+  it("still goes out today when it is set to a time that is already over", () => {
+    expect([at("2026-01-05T12:34:00Z"), at("2026-01-05T12:35:00Z"), at("2026-01-04T12:35:00Z")].map((t) => isOverToday(weekdays, "Asia/Kolkata", t))).toEqual([false, true, false]);
+    expect(reminderDue({ ...india, updateReminder: { ...weekdays, time: "09:00" } }, at("2026-01-05T17:00:00Z"))).toBe("2026-01-05");
+    expect(sentToday(india, at("2026-01-05T13:00:00Z"))).toBeNull();
+    expect(sentToday({ ...india, lastUpdateReminder: "2026-01-05_1805", lastUpdateReminderCount: 3 }, at("2026-01-05T13:00:00Z"))).toBe(3);
+    expect(sentToday({ ...india, lastUpdateReminder: "2026-01-04_1805", lastUpdateReminderCount: 3 }, at("2026-01-05T13:00:00Z"))).toBeNull();
     expect(nextReminder(india, at("2026-01-05T12:00:00Z"))).toBe("2026-01-05");
     expect(nextReminder(india, at("2026-01-09T13:00:00Z"))).toBe("2026-01-12"); // Friday evening, so Monday
   });
@@ -81,6 +84,15 @@ describe("sending it", () => {
     expect(mails.find((m) => m.to.startsWith("bob"))!.text).toMatch(/Hi Bob, .*Monday, 5 January[\s\S]*\/updates/);
     expect((await pushes()).map((p) => [p.to, p.title, p.url]).sort()).toEqual([bob, cat].map((u) => [u, "Time for your daily update", `/w/${id}/updates`]).sort());
     expect((await ws().get()).data()!.lastUpdateReminder).toBe("2026-01-05_1805");
+    expect((await ws().get()).data()!.lastUpdateReminderCount).toBe(3);
+  });
+  it("sends a test to one person, also after posting, and says what did not work", async () => {
+    const w = { ...(await ws().get()).data(), id } as Workspace;
+    expect(await testReminder(db, w, ann, NOW)).toEqual({ email: null, notification: null });
+    expect((await db.collection("devOutbox").where("key", "==", `reminder-test/${id}-${ann}-${NOW}`).get()).size).toBe(1);
+    expect((await testReminder(db, w, dan, NOW)).notification).toMatch(/turned off/);
+    expect((await ws().get()).data()!.lastUpdateReminder).toBe(w.lastUpdateReminder);
+    for (const uid of [ann, dan]) await ws().collection("notifications").doc(`reminder_test_${uid}_${NOW}`).delete();
   });
   it("goes out again the same day only when an admin moved it to a later time", async () => {
     const before = (await notes()).length;
