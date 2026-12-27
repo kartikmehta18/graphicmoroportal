@@ -15,6 +15,7 @@ import { deviceId, deviceRef, showLocal, turnOffPush, turnOnPush, usePush } from
 import { readPrefs } from "@/lib/push/rules";
 import type { Device, UserPrefs } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
+import { TeamReminder } from "./reminder-settings";
 import { Section, Setting } from "./section";
 
 type Keys<V> = { [K in keyof UserPrefs]: UserPrefs[K] extends V ? K : never }[keyof UserPrefs];
@@ -23,13 +24,15 @@ const KINDS: { id: Keys<boolean>; title: string; note?: string }[] = [
   { id: "pushMentions", title: "Mentions", note: "In a chat or a task comment." },
   { id: "pushComments", title: "Comments", note: "On tasks you created or are assigned to." },
   { id: "pushUpdates", title: "Daily updates", note: "When a teammate shares today’s update." },
+  { id: "pushReminder", title: "Update reminder", note: "At the team’s time, when you haven’t posted your daily update." },
   { id: "pushPosts", title: "Posts", note: "When a post is published, given to you or due." },
   { id: "pushDue", title: "Due tasks", note: "On the day they are due." },
 ];
 const EMAILS: { id: Keys<boolean>; title: string; note: string }[] = [
   { id: "emailAssigned", title: "A task is assigned to me", note: "Sent right away." },
   { id: "emailMentions", title: "Someone mentions me", note: "In a chat or a task comment. Sent right away." },
-  { id: "emailDigest", title: "Daily digest", note: "Overdue and due tasks, teammates who are stuck, and a nudge for your update." },
+  { id: "emailReminder", title: "Update reminder", note: "At the team’s time, when you haven’t posted your daily update." },
+  { id: "emailDigest", title: "Daily digest", note: "Overdue and due tasks, and teammates who are stuck." },
 ];
 
 export function NotificationsTab() {
@@ -38,6 +41,7 @@ export function NotificationsTab() {
   const save = (patch: Partial<UserPrefs>) => void attempt(savePrefs({ ...prefs, ...patch }));
   return (
     <>
+      <TeamReminder />
       <ThisBrowser />
       <Section title="Tell me about" intro="For every browser where you turned notifications on, in all your workspaces. Everything except chat messages also stays in your inbox.">
         <div className="divide-y divide-line">

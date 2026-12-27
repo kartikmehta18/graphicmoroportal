@@ -105,6 +105,15 @@ export const digestEmail = (d: Digest & { workspace: string; dayLabel: string; b
   });
 };
 
+export const updateReminderEmail = (d: { workspace: string; name: string; dayLabel: string; url: string }) => render({
+  subject: `${oneLine(d.workspace, 60)}: time for your daily update`,
+  preview: `Your team hasn’t heard from you today, ${d.dayLabel}.`,
+  heading: "Time for your daily update",
+  blocks: [{ p: `Hi ${oneLine(d.name, 60)}, you haven’t posted your update for ${d.dayLabel} yet. A few lines on what you finished, what is next and what is in the way are enough.` }],
+  button: { label: "Post your update", href: d.url },
+  footer: PREFS(d.workspace),
+});
+
 interface PostMail { workspace: string; title: string; body: string; mediaUrl: string; url: string }
 export const postDueEmail = (d: PostMail & { platforms: string[]; when: string; problem?: string }) => render({
   subject: d.problem ? `Not published: ${oneLine(d.title)}` : `Time to post: ${oneLine(d.title)}`,

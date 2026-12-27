@@ -22,9 +22,9 @@ describe("when a digest goes out", () => {
     expect(digestDue({ ...ws, lastDigestDay: "2026-01-04" } as typeof ws, at("2026-01-05T15:00:00Z"))).toBe("2026-01-05");
   });
   it("treats midnight as hour 0, follows daylight saving and survives a bad timezone", () => {
-    expect(localTime(at("2026-01-05T18:30:00Z"), "Asia/Kolkata")).toEqual({ day: "2026-01-06", hour: 0, weekend: false });
+    expect(localTime(at("2026-01-05T18:30:00Z"), "Asia/Kolkata")).toEqual({ day: "2026-01-06", hour: 0, minute: 0, weekend: false });
     expect(localTime(at("2026-07-01T07:00:00Z"), "Europe/London").hour).toBe(8);
-    expect(localTime(at("2026-01-04T07:00:00Z"), "Not/AZone")).toEqual({ day: "2026-01-04", hour: 7, weekend: true });
+    expect(localTime(at("2026-01-04T07:00:00Z"), "Not/AZone")).toEqual({ day: "2026-01-04", hour: 7, minute: 0, weekend: true });
   });
   it("knows when a day begins on another clock, also when the clocks change", () => {
     expect(dayStart("2026-01-06", "Asia/Kolkata")).toBe(at("2026-01-05T18:30:00Z"));
@@ -59,6 +59,7 @@ describe("what a digest says", () => {
     expect(digestFor("ann", source({ updates: [update({})] }))).toBeNull();
     expect(digestFor("ann", source({}))).toMatchObject({ needsUpdate: true });
     expect(digestFor("ann", source({ weekend: true }))).toBeNull();
+    expect(digestFor("ann", source({ reminded: true }))).toBeNull(); // the team has a reminder of its own
   });
 });
 

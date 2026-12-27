@@ -18,6 +18,8 @@ export interface DigestSource {
   spaces: Space[];
   lists: TaskList[];
   updates: DailyUpdate[];
+  /** The team has its own reminder for updates, so the digest does not ask a second time. */
+  reminded?: boolean;
 }
 export const openTasks = (tasks: Task[], spaces: Space[]) => {
   const done = new Set(spaces.flatMap((s) => s.statuses.filter((x) => x.kind === "done").map((x) => `${s.id}/${x.id}`)));
@@ -34,7 +36,7 @@ export function digestFor(uid: string, s: DigestSource): Digest | null {
     .map((u) => ({ text: `${s.name(u.authorId)}: ${u.blockers.trim()}`, note: u.day === s.day ? "today" : "yesterday" }));
   const d: Digest = {
     overdue: mine.filter((t) => t.dueDate! < s.day).map(line), dueToday: mine.filter((t) => t.dueDate === s.day).map(line), blockers,
-    needsUpdate: !s.updates.some((u) => u.authorId === uid && u.day === s.day),
+    needsUpdate: !s.reminded && !s.updates.some((u) => u.authorId === uid && u.day === s.day),
   };
   // A reminder on its own is fine on a working day, but not at the weekend.
   return d.overdue.length || d.dueToday.length || blockers.length || (d.needsUpdate && !s.weekend) ? d : null;

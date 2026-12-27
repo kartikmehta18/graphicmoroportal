@@ -21,8 +21,8 @@ export function isQuiet(q: QuietHours | null | undefined, now: number): boolean 
   return from < to ? t >= from && t < to : t >= from || t < to;
 }
 
-const SWITCH: Partial<Record<string, "pushAssigned" | "pushMentions" | "pushComments" | "pushUpdates" | "pushPosts" | "pushDue">> = {
-  assigned: "pushAssigned", mention: "pushMentions", comment: "pushComments", update: "pushUpdates", post: "pushPosts", due: "pushDue",
+const SWITCH: Partial<Record<string, "pushAssigned" | "pushMentions" | "pushComments" | "pushUpdates" | "pushPosts" | "pushDue" | "pushReminder">> = {
+  assigned: "pushAssigned", mention: "pushMentions", comment: "pushComments", update: "pushUpdates", post: "pushPosts", due: "pushDue", reminder: "pushReminder",
 };
 /** Whether this person wants a push for an inbox item. Quiet hours are checked apart. */
 export function wantsItem(prefs: UserPrefs, n: { kind: NotificationKind; href: string }): boolean {

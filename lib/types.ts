@@ -11,6 +11,8 @@ export interface UserPrefs {
   emailAssigned: boolean;
   emailMentions: boolean;
   emailDigest: boolean;
+  /** The team's reminder to post a daily update. */
+  emailReminder: boolean;
   /** Browser notifications. Profiles made before they existed lack these, so read prefs with readPrefs() from lib/push/rules.ts. */
   pushAssigned: boolean;
   pushMentions: boolean;
@@ -18,6 +20,7 @@ export interface UserPrefs {
   pushUpdates: boolean;
   pushPosts: boolean;
   pushDue: boolean;
+  pushReminder: boolean;
   /** "direct" = direct messages, replies to me and mentions. */
   pushChat: "all" | "direct" | "off";
   quiet: QuietHours | null;
@@ -25,8 +28,8 @@ export interface UserPrefs {
 /** Times are "HH:mm" on this person's own clock. */
 export interface QuietHours { from: string; to: string; timezone: string }
 export const DEFAULT_PREFS: UserPrefs = {
-  emailAssigned: true, emailMentions: true, emailDigest: true,
-  pushAssigned: true, pushMentions: true, pushComments: true, pushUpdates: true, pushPosts: true, pushDue: true, pushChat: "all", quiet: null,
+  emailAssigned: true, emailMentions: true, emailDigest: true, emailReminder: true,
+  pushAssigned: true, pushMentions: true, pushComments: true, pushUpdates: true, pushPosts: true, pushDue: true, pushReminder: true, pushChat: "all", quiet: null,
 };
 /** A browser that receives notifications, at users/{uid}/devices/{id}. */
 export interface Device { id: string; token: string; label: string; createdAt: number; lastSeenAt: number }
@@ -51,7 +54,18 @@ export interface Workspace {
   /** Hour (0-23, workspace timezone) when the daily digest email goes out. */
   digestHour: number;
   digestEnabled: boolean;
+  /** Missing until an admin sets it. Only the server writes these two. */
+  updateReminder?: UpdateReminder;
+  lastUpdateReminder?: string;
   createdAt: number;
+}
+/** When everyone who has not posted a daily update is reminded, on the workspace's own clock. */
+export interface UpdateReminder {
+  enabled: boolean;
+  time: string; // "HH:mm"
+  days: number[]; // 0 is Sunday, as in Date.getDay()
+  /** No reminder before this day. */
+  from: Day;
 }
 
 export interface Member {
@@ -257,7 +271,7 @@ export interface TimeEntry {
   minutes: number;
 }
 
-export type NotificationKind = "assigned" | "comment" | "mention" | "chat" | "due" | "post" | "update";
+export type NotificationKind = "assigned" | "comment" | "mention" | "chat" | "due" | "post" | "update" | "reminder";
 export interface Notification {
   id: string;
   recipientId: string;

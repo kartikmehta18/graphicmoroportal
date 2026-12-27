@@ -3,14 +3,16 @@ import { runDueAutomations } from "../automation/server";
 import { APP_NAME, PLATFORMS } from "../constants";
 import { fromDay, localTime, shiftDay } from "../dates";
 import { postMessageText } from "../post-text";
-import { DEFAULT_PREFS, type Channel, type DailyUpdate, type Member, type Post, type Space, type Task, type TaskList, type Workspace } from "../types";
+import { readPrefs } from "../push/rules";
+import { DEFAULT_PREFS, type Channel, type DailyUpdate, type Member, type Notification, type Post, type Space, type Task, type TaskList, type Workspace } from "../types";
 import { format } from "date-fns";
 import { verifiedAddresses } from "./admin";
 import { digestDue, digestFor, openTasks } from "./digest";
 import { appUrl, emailReady, sendEmail, type Email } from "./email";
 import { ApiError } from "./errors";
 import { pushFromJob } from "./push";
-import { digestEmail, oneLine, postDueEmail, postPublishedEmail } from "./templates";
+import { digestEmail, oneLine, postDueEmail, postPublishedEmail, updateReminderEmail } from "./templates";
+import { reminderDue, reminderKey } from "../update-reminder";
 
 const DAY = 86_400_000;
 const LEASE = 5 * 60_000;
@@ -18,17 +20,17 @@ const MAX_ATTEMPTS = 3;
 /** Posts that were missed for longer than this stay in the planner instead of going out as a surprise. */
 const LOOK_BACK = 7 * DAY;
 
-export interface JobCounts { published: number; reminded: number; digests: number; dueNotices: number; automations: number; emails: number; emailsFailed: number; errors: number; ms: number }
+export interface JobCounts { published: number; reminded: number; digests: number; updateReminders: number; dueNotices: number; automations: number; emails: number; emailsFailed: number; errors: number; ms: number }
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const rows = <T>(s: QuerySnapshot) => s.docs.map((d) => ({ ...d.data(), id: d.id }) as T);
 
 /** Scheduled work. Safe to run twice or at the same time: every step is claimed in a transaction first. */
 export async function runJobs(db: Firestore, now: number, onlyWorkspace?: string): Promise<JobCounts> {
-  const c: JobCounts = { published: 0, reminded: 0, digests: 0, dueNotices: 0, automations: 0, emails: 0, emailsFailed: 0, errors: 0, ms: 0 };
+  const c: JobCounts = { published: 0, reminded: 0, digests: 0, updateReminders: 0, dueNotices: 0, automations: 0, emails: 0, emailsFailed: 0, errors: 0, ms: 0 };
   const start = Date.now();
   const failed: string[] = [];
-  for (const [name, job] of [["posts", duePosts], ["digests", digests], ["automations", dueAutomations]] as const) {
+  for (const [name, job] of [["posts", duePosts], ["update reminders", updateReminders], ["digests", digests], ["automations", dueAutomations]] as const) {
     try { await job(db, now, c, onlyWorkspace); } catch (e) {
       c.errors++;
       failed.push(name);
@@ -160,16 +162,79 @@ async function digests(db: Firestore, now: number, c: JobCounts, only?: string) 
   }
 }
 
+interface Run { claimedAt: number; attempts: number; finished: boolean; sent: string[] }
+/** One run at a time. If it dies or an email fails, a later run carries on with the people still missing. */
+const claim = (db: Firestore, runRef: DocumentReference, now: number) => db.runTransaction(async (tx) => {
+  const r = (await tx.get(runRef)).data() as Run | undefined;
+  if (r?.finished || (r && now - r.claimedAt < LEASE)) return null;
+  const next: Run = { claimedAt: now, attempts: (r?.attempts ?? 0) + 1, finished: false, sent: r?.sent ?? [] };
+  tx.set(runRef, next);
+  return next;
+});
+/** Puts an item in someone's inbox. The fixed id makes a second run a no-op. */
+const noteOnce = (wsRef: DocumentReference, id: string, n: Pick<Notification, "recipientId" | "kind" | "title" | "body" | "href">) =>
+  wsRef.collection("notifications").doc(id).create({ ...n, actorId: n.recipientId, read: false, createdAt: FieldValue.serverTimestamp() })
+    .then(() => true, (e: { code?: number }) => { if (e.code === 6) return false; throw e; });
+
+async function updateReminders(db: Firestore, now: number, c: JobCounts, only?: string) {
+  const all = await db.collection("workspaces").where("updateReminder.enabled", "==", true).get();
+  for (const d of all.docs) {
+    if (only && d.id !== only) continue;
+    try {
+      const ws = { ...d.data(), id: d.id } as Workspace;
+      const day = reminderDue(ws, now);
+      if (day) await remindWorkspace(db, ws, d.ref, day, now, c);
+    } catch (e) {
+      c.errors++;
+      console.error(`[jobs] update reminder for ${d.id} failed: ${why(e)}`);
+    }
+  }
+}
+
+/** Tells everyone who has not posted today's update: in the inbox, in their browsers and by email. */
+async function remindWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentReference, day: string, now: number, c: JobCounts) {
+  const key = reminderKey(day, ws.updateReminder!.time);
+  const runRef = wsRef.collection("jobRuns").doc(`reminder_${key}`);
+  const run = await claim(db, runRef, now);
+  if (!run) return;
+  const [members, updates] = await Promise.all([
+    wsRef.collection("members").get().then((s) => rows<Member>(s)),
+    wsRef.collection("updates").where("day", "==", day).get().then((s) => rows<DailyUpdate>(s)),
+  ]);
+  const missing = ws.memberIds.filter((id) => !updates.some((u) => u.authorId === id));
+  const notes: string[] = [];
+  for (const uid of missing) {
+    const id = `reminder_${key}_${uid}`;
+    if (await noteOnce(wsRef, id, { recipientId: uid, kind: "reminder", title: "Time for your daily update", body: "Share what you finished, what is next and anything in the way.", href: "updates" })) { c.updateReminders++; notes.push(id); }
+  }
+  await pushFromJob(db, ws.id, { notes }, now);
+
+  let unsent = 0;
+  if (emailReady()) {
+    const waiting = missing.filter((id) => !run.sent.includes(id));
+    const [addresses, profiles] = await Promise.all([verifiedAddresses(waiting), waiting.length ? db.getAll(...waiting.map((id) => db.doc(`users/${id}`))) : []]);
+    const names = new Map(members.map((m) => [m.id, m.name]));
+    for (const [i, uid] of waiting.entries()) {
+      const to = addresses.get(uid);
+      if (!to || !readPrefs(profiles[i]?.data()?.prefs).emailReminder) continue;
+      const ok = await deliver(c, {
+        to, key: `reminder/${ws.id}-${uid}-${key}`,
+        ...updateReminderEmail({ workspace: ws.name, name: names.get(uid) ?? "there", dayLabel: format(fromDay(day), "EEEE, d MMMM"), url: `${appUrl()}/w/${ws.id}/updates` }),
+      });
+      if (ok) await runRef.update({ sent: FieldValue.arrayUnion(uid) }); else unsent++;
+    }
+  } else console.warn(`[jobs] ${APP_NAME} update reminders were not emailed: email is not set up`);
+
+  if (unsent && run.attempts < MAX_ATTEMPTS) return; // retried once the lease runs out
+  const b = db.batch();
+  b.update(runRef, { finished: true });
+  b.update(wsRef, { lastUpdateReminder: key });
+  await b.commit();
+}
+
 async function digestWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentReference, day: string, now: number, c: JobCounts) {
-  // One run at a time. If it dies or an email fails, a later run carries on with the people still missing.
   const runRef = wsRef.collection("jobRuns").doc(`digest_${day}`);
-  const run = await db.runTransaction(async (tx) => {
-    const r = (await tx.get(runRef)).data() as { claimedAt: number; attempts: number; finished: boolean; sent: string[] } | undefined;
-    if (r?.finished || (r && now - r.claimedAt < LEASE)) return null;
-    const next = { claimedAt: now, attempts: (r?.attempts ?? 0) + 1, finished: false, sent: r?.sent ?? [] };
-    tx.set(runRef, next);
-    return next;
-  });
+  const run = await claim(db, runRef, now);
   if (!run) return;
   const get = async <T>(name: string) => rows<T>(await wsRef.collection(name).get());
   const [members, spaces, lists, tasks, updates] = await Promise.all([
@@ -182,12 +247,8 @@ async function digestWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentRefe
     .flatMap((t) => t.assigneeIds.filter((id) => ws.memberIds.includes(id)).map((uid) => ({ t, uid })));
   const notes: string[] = [];
   for (const { t, uid } of due) {
-    // The fixed id makes a second run a no-op.
     const id = `due_${day}_${t.id}_${uid}`;
-    const made = await wsRef.collection("notifications").doc(id).create({
-      recipientId: uid, actorId: uid, kind: "due", title: oneLine(`Due today: ${t.title}`, 200), body: "", href: `l/${t.listId}?task=${t.id}`, read: false, createdAt: FieldValue.serverTimestamp(),
-    }).then(() => true, (e: { code?: number }) => { if (e.code === 6) return false; throw e; });
-    if (made) { c.dueNotices++; notes.push(id); }
+    if (await noteOnce(wsRef, id, { recipientId: uid, kind: "due", title: oneLine(`Due today: ${t.title}`, 200), body: "", href: `l/${t.listId}?task=${t.id}` })) { c.dueNotices++; notes.push(id); }
   }
   await pushFromJob(db, ws.id, { notes }, now);
 
@@ -200,7 +261,7 @@ async function digestWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentRefe
     for (const [i, uid] of waiting.entries()) {
       const to = addresses.get(uid);
       if (!to || !{ ...DEFAULT_PREFS, ...profiles[i]?.data()?.prefs }.emailDigest) continue;
-      const found = digestFor(uid, { day, weekend: localTime(now, ws.timezone).weekend, baseUrl, memberIds: ws.memberIds, name: (id) => oneLine(names.get(id) ?? "A teammate", 60), tasks, spaces, lists, updates });
+      const found = digestFor(uid, { day, weekend: localTime(now, ws.timezone).weekend, baseUrl, memberIds: ws.memberIds, name: (id) => oneLine(names.get(id) ?? "A teammate", 60), tasks, spaces, lists, updates, reminded: ws.updateReminder?.enabled });
       if (!found) continue;
       const ok = await deliver(c, {
         to, key: `digest/${ws.id}-${uid}-${day}`,

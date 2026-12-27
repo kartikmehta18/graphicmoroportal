@@ -103,11 +103,11 @@ Emails come from that Gmail address, and copies are in its Sent folder. A normal
 
 Until a domain is verified you can keep `onboarding@resend.dev` as the sender, but **it only delivers to the address of your own Resend account**. Invitations to anyone else are saved without an email. They still work: copy the link under **Settings > People** and send it yourself.
 
-What gets sent: invitations, assigned tasks, mentions, the daily digest, and notices about scheduled posts. People choose their own emails under **Settings > Notifications**. Notices about a scheduled post always go to its owner.
+What gets sent: invitations, assigned tasks, mentions, the reminder to post a daily update, the daily digest, and notices about scheduled posts. People choose their own emails under **Settings > Notifications**. Notices about a scheduled post always go to its owner.
 
-### 8. Scheduled posts and digests
+### 8. Scheduled posts, reminders and digests
 
-Something has to call `/api/cron` regularly. Each call publishes posts that are due, sends reminders, and sends the daily digest once the hour set under **Settings > Workspace** has passed. Calling it often is safe: nothing is sent twice.
+Something has to call `/api/cron` regularly. Each call publishes posts that are due, sends reminders, and sends the daily digest once the hour set under **Settings > Workspace** has passed. At the time an admin set under **Settings > Notifications**, it also reminds everyone who has not posted a daily update. Calling it often is safe: nothing is sent twice.
 
 First set `CRON_SECRET` to a long random text. This makes one:
 

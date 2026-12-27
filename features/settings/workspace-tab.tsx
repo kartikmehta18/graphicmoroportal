@@ -49,12 +49,12 @@ function WorkspaceForm() {
         <div className="space-y-5">
           <Field label="Name" error={name ? null : "Enter a name."}>{(p) => <Input {...p} className="max-w-md" value={v.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />}</Field>
           <div className="space-y-2"><p className="text-[13px] font-medium text-ink-2">Color</p><ColorSwatches value={v.color} onChange={(color) => set({ color })} /></div>
-          <Field label="Timezone" hint="Decides when a new day starts for the daily digest.">
+          <Field label="Timezone" hint="Decides when a new day starts, and when the digest and the update reminder go out.">
             {(p) => <Select {...p} className="max-w-md" value={v.timezone} onChange={(e) => set({ timezone: e.target.value })}>{zones.map((z) => <option key={z} value={z}>{zoneLabel(z)}</option>)}</Select>}
           </Field>
         </div>
       </Section>
-      <Section title="Daily digest" intro="One email a day for each person: their overdue and due tasks, teammates who are stuck, and a reminder to post an update. Nothing is sent when there is nothing to say.">
+      <Section title="Daily digest" intro="One email a day for each person: their overdue and due tasks, and teammates who are stuck. Nothing is sent when there is nothing to say. The reminder to post an update has its own time under Notifications.">
         <Setting title="Send the digest" note="People can turn off their own copy in Notifications." control={<Switch label="Send the daily digest" checked={v.digestEnabled} onChange={(digestEnabled) => set({ digestEnabled })} />} />
         {v.digestEnabled && (
           <div className="pt-2">

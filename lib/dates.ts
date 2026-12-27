@@ -28,14 +28,14 @@ export function minutesLabel(m: number): string {
   return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
 }
 
-/** Calendar day, hour and weekday on the workspace's own clock. An unknown timezone counts as UTC. */
-export function localTime(now: number, timeZone: string): { day: Day; hour: number; weekend: boolean } {
+/** Calendar day, time and weekday on the workspace's own clock. An unknown timezone counts as UTC. */
+export function localTime(now: number, timeZone: string): { day: Day; hour: number; minute: number; weekend: boolean } {
   const read = (tz: string) => Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(now).map((x) => [x.type, x.value]),
+    new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(now).map((x) => [x.type, x.value]),
   );
   let v: Record<string, string>;
   try { v = read(timeZone); } catch { v = read("UTC"); }
-  return { day: `${v.year}-${v.month}-${v.day}`, hour: Number(v.hour), weekend: v.weekday === "Sat" || v.weekday === "Sun" };
+  return { day: `${v.year}-${v.month}-${v.day}`, hour: Number(v.hour), minute: Number(v.minute), weekend: v.weekday === "Sat" || v.weekday === "Sun" };
 }
 /** The moment a calendar day begins on the clock of `timeZone`, also when the clocks change that night. */
 export function dayStart(day: Day, timeZone: string): number {

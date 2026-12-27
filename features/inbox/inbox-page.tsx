@@ -1,7 +1,7 @@
 "use client";
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { AtSign, Bell, CalendarClock, CheckCheck, Clock, Inbox, Mail, MailOpen, MessageSquare, MessagesSquare, Settings2, Sunrise, Trash2, UserCheck, type LucideIcon } from "lucide-react";
+import { AlarmClock, AtSign, Bell, CalendarClock, CheckCheck, Clock, Inbox, Mail, MailOpen, MessageSquare, MessagesSquare, Settings2, Sunrise, Trash2, UserCheck, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, EmptyState, IconButton, Select, Tabs } from "@/components/ui/controls";
@@ -22,6 +22,7 @@ const KINDS: Record<NotificationKind, { label: string; icon: LucideIcon }> = {
   due: { label: "Due dates", icon: Clock },
   post: { label: "Posts", icon: CalendarClock },
   update: { label: "Daily updates", icon: Sunrise },
+  reminder: { label: "Update reminders", icon: AlarmClock },
 };
 const PAGE = 100;
 

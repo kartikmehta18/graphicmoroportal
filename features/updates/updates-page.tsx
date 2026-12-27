@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { query, where } from "firebase/firestore";
 import { BellRing, CalendarCheck, ChevronLeft, ChevronRight, Hash, Lock, PencilLine, Send, Sunrise, Trash2 } from "lucide-react";
@@ -16,6 +17,7 @@ import { deleteDailyUpdate, updateId } from "@/lib/data/updates";
 import { shiftDay } from "@/lib/dates";
 import { useLiveQuery } from "@/lib/live";
 import { setParam, useHref } from "@/lib/nav";
+import { clockLabel, daysLabel } from "@/lib/update-reminder";
 import type { Channel, DailyUpdate, Day, Member } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace-context";
 import { draftKey, hasBlocker, longDay, updateAsMessage, useStored, useToday, writeStored } from "./helpers";
@@ -147,7 +149,9 @@ function ShareMenu({ update }: { update: DailyUpdate }) {
 }
 
 function StillToPost({ day, now, missing, total }: { day: Day; now: Day; missing: Member[]; total: number }) {
-  const { uid } = useWorkspace();
+  const { uid, workspace, isAdmin } = useWorkspace();
+  const href = useHref();
+  const reminder = workspace.updateReminder?.enabled ? workspace.updateReminder : null;
   const askable = missing.filter((m) => m.id !== uid);
   return (
     <aside aria-label="Still to post" className="lg:sticky lg:top-0 lg:pt-11">
@@ -164,6 +168,12 @@ function StillToPost({ day, now, missing, total }: { day: Day; now: Day; missing
         </ul>
       )}
       {askable.length > 1 && <div className="mt-2"><Nudge people={askable} day={day} now={now} all /></div>}
+      {(reminder || isAdmin) && (
+        <p className="mt-3 text-xs text-ink-3">
+          {reminder ? `Automatic reminder: ${clockLabel(reminder.time)}, ${daysLabel(reminder.days)}. ` : "No automatic reminder. "}
+          {isAdmin && <Link href={href("settings?tab=notifications")} className="font-medium text-ink-2 underline underline-offset-2">{reminder ? "Change" : "Set a time"}</Link>}
+        </p>
+      )}
     </aside>
   );
 }

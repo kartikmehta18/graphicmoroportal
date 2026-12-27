@@ -3,7 +3,7 @@ import type { User } from "firebase/auth";
 import { db } from "../firebase";
 import type { ClearCounts, ClearKind } from "../clear-kinds";
 import { COLORS, defaultStatuses } from "../constants";
-import { DEFAULT_PREFS, type Day, type Invite, type Member, type Role, type UserPrefs, type Workspace } from "../types";
+import { DEFAULT_PREFS, type Day, type Invite, type Member, type Role, type UpdateReminder, type UserPrefs, type Workspace } from "../types";
 import { callApi, col, me, newRef, now, ref, wsRef } from "./core";
 
 const memberFrom = (u: User) => ({
@@ -49,6 +49,10 @@ export async function createWorkspace(name: string): Promise<string> {
 }
 export const updateWorkspace = (wid: string, patch: Partial<Pick<Workspace, "name" | "color" | "timezone" | "digestHour" | "digestEnabled">>) =>
   updateDoc(wsRef(wid), patch);
+
+/** Admins only. The server works out from which day it counts. */
+export const saveUpdateReminder = (wid: string, r: Pick<UpdateReminder, "enabled" | "time" | "days">) =>
+  callApi("/api/workspace/reminder", { workspaceId: wid, enabled: r.enabled, time: r.time, days: r.days });
 
 export interface ClearRequest { from: Day | null; to: Day; kinds: ClearKind[] }
 /** Owner only. How many items clearing would delete. */
