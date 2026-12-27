@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_TEST_LOGIN_ADDRESS: testDb.login.text,
     NEXT_PUBLIC_TEST_DB_LABEL: testDb.on && !testDb.automated ? "1" : "",
   },
-  serverExternalPackages: ["firebase-admin"],
+  serverExternalPackages: ["firebase-admin", "nodemailer"],
   headers: async () => [{
     // No other site may show this one inside its own page and trick people into clicking here.
     source: "/:path*",
