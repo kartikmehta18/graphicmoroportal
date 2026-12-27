@@ -20,7 +20,9 @@ export function requireEmail() {
 /** Public address used in links. The request's own Host header is never trusted for this. */
 export function appUrl() {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  const url = process.env.APP_URL || (host ? `https://${host}` : process.env.NODE_ENV === "production" ? "" : "http://localhost:3000");
+  // A settings file copied from someone's computer says localhost, which nobody else can open.
+  const own = host && /^https?:\/\/(localhost|127\.0\.0\.1)\b/i.test(process.env.APP_URL ?? "") ? "" : process.env.APP_URL;
+  const url = own || (host ? `https://${host}` : process.env.NODE_ENV === "production" ? "" : "http://localhost:3000");
   if (!url) throw new ApiError(503, "Set APP_URL to the public address of this app, so links in emails work.");
   return url.replace(/\/+$/, "");
 }

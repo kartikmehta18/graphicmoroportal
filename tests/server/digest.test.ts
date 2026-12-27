@@ -140,6 +140,27 @@ describe("sending through Resend", () => {
   });
 });
 
+describe("the address in emails", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("is APP_URL, except when a hosted site was given someone's own computer", async () => {
+    const { appUrl } = await import("@/lib/server/email");
+    vi.stubEnv("APP_URL", "http://localhost:3000");
+    expect(appUrl()).toBe("http://localhost:3000");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "team.vercel.app");
+    expect(appUrl()).toBe("https://team.vercel.app");
+    vi.stubEnv("APP_URL", "https://updates.example.com/");
+    expect(appUrl()).toBe("https://updates.example.com");
+  });
+});
+
+describe("the Firebase server package", () => {
+  it("loads where require() can't open ES modules, as on Vercel", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const code = 'require("firebase-admin/app"); require("firebase-admin/auth"); require("firebase-admin/firestore"); require("firebase-admin/messaging"); console.log("ok")';
+    expect(execFileSync(process.execPath, ["--no-experimental-require-module", "-e", code], { encoding: "utf8" })).toContain("ok");
+  });
+});
+
 describe("service account", () => {
   it("repairs escaped newlines and explains what is missing", () => {
     const raw = JSON.stringify({ project_id: "p", client_email: "c", private_key: "A\\nB" });
