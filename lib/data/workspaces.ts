@@ -1,8 +1,9 @@
 import { arrayRemove, arrayUnion, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { db } from "../firebase";
+import type { ClearCounts, ClearKind } from "../clear-kinds";
 import { COLORS, defaultStatuses } from "../constants";
-import { DEFAULT_PREFS, type Invite, type Member, type Role, type UserPrefs, type Workspace } from "../types";
+import { DEFAULT_PREFS, type Day, type Invite, type Member, type Role, type UserPrefs, type Workspace } from "../types";
 import { callApi, col, me, newRef, now, ref, wsRef } from "./core";
 
 const memberFrom = (u: User) => ({
@@ -49,6 +50,20 @@ export async function createWorkspace(name: string): Promise<string> {
 export const updateWorkspace = (wid: string, patch: Partial<Pick<Workspace, "name" | "color" | "timezone" | "digestHour" | "digestEnabled">>) =>
   updateDoc(wsRef(wid), patch);
 
+export interface ClearRequest { from: Day | null; to: Day; kinds: ClearKind[] }
+/** Owner only. How many items clearing would delete. */
+export const countOldData = (wid: string, r: ClearRequest) =>
+  callApi<{ counts: ClearCounts }>("/api/workspace/clear", { workspaceId: wid, ...r, action: "count" }).then((x) => x.counts);
+/** Owner only. The server deletes for a few seconds at a time; this asks until nothing is left. `onProgress` gets the total so far. */
+export async function clearOldData(wid: string, r: ClearRequest, onProgress: (deleted: number) => void): Promise<void> {
+  let total = 0;
+  for (;;) {
+    const { deleted, done } = await callApi<{ deleted: ClearCounts; done: boolean }>("/api/workspace/clear", { workspaceId: wid, ...r, action: "delete" });
+    total += Object.values(deleted).reduce((a, b) => a + b, 0);
+    onProgress(total);
+    if (done) return;
+  }
+}
 /** Owner only. The server removes everything inside, which the rules do not let a browser do. */
 export const deleteWorkspace = (wid: string, confirmName: string) => callApi("/api/workspace/delete", { workspaceId: wid, confirmName });
 

@@ -4,9 +4,14 @@ import { useRouter } from "next/navigation";
 import { Button, ErrorNote, Field, Input } from "@/components/ui/controls";
 import { deleteWorkspace } from "@/lib/data/workspaces";
 import { useWorkspace } from "@/lib/workspace-context";
+import { ClearData } from "./clear-data";
 import { Section } from "./section";
 
 export function DangerTab() {
+  return <><ClearData /><DeleteWorkspace /></>;
+}
+
+function DeleteWorkspace() {
   const { wid, workspace, tasks, members } = useWorkspace();
   const router = useRouter();
   const [typed, setTyped] = useState("");

@@ -1,12 +1,12 @@
 import { FieldValue, type DocumentReference, type Firestore, type QuerySnapshot } from "firebase-admin/firestore";
 import { runDueAutomations } from "../automation/server";
 import { APP_NAME, PLATFORMS } from "../constants";
-import { fromDay, shiftDay } from "../dates";
+import { fromDay, localTime, shiftDay } from "../dates";
 import { postMessageText } from "../post-text";
 import { DEFAULT_PREFS, type Channel, type DailyUpdate, type Member, type Post, type Space, type Task, type TaskList, type Workspace } from "../types";
 import { format } from "date-fns";
 import { verifiedAddresses } from "./admin";
-import { digestDue, digestFor, localTime, openTasks } from "./digest";
+import { digestDue, digestFor, openTasks } from "./digest";
 import { appUrl, emailReady, sendEmail, type Email } from "./email";
 import { ApiError } from "./errors";
 import { pushFromJob } from "./push";
@@ -208,7 +208,7 @@ async function digestWorkspace(db: Firestore, ws: Workspace, wsRef: DocumentRefe
       });
       if (ok) { c.digests++; await runRef.update({ sent: FieldValue.arrayUnion(uid) }); } else missing++;
     }
-  } else console.warn(`[jobs] ${APP_NAME} digest emails skipped: RESEND_API_KEY is not set`);
+  } else console.warn(`[jobs] ${APP_NAME} digest emails skipped: email is not set up`);
 
   if (missing && run.attempts < MAX_ATTEMPTS) return; // the lease runs out in a few minutes, then the rest is retried
   const b = db.batch();

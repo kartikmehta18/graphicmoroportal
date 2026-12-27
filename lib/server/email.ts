@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { adminDb, usingEmulators } from "./admin";
 import { ApiError } from "./errors";
+import { gmailReady, sendWithGmail } from "./gmail";
 import type { Rendered } from "./templates";
 
 export interface Email extends Rendered {
@@ -9,9 +10,9 @@ export interface Email extends Rendered {
   key: string;
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const NOT_SET_UP = "Email isn’t set up on this server yet. Add RESEND_API_KEY to its settings (see “Email” in the README).";
+const NOT_SET_UP = "Email isn’t set up on this server yet. Add SMTP_USER and SMTP_PASSWORD to its settings (see “Email” in the README).";
 
-export const emailReady = () => usingEmulators() || !!process.env.RESEND_API_KEY;
+export const emailReady = () => usingEmulators() || gmailReady() || !!process.env.RESEND_API_KEY;
 export function requireEmail() {
   if (!emailReady()) throw new ApiError(503, NOT_SET_UP);
 }
@@ -40,7 +41,7 @@ export function explain(e: Failure): ApiError {
   return new ApiError(502, "The email service did not accept this message.");
 }
 
-/** Sends one email and returns its id. In emulator mode it is stored in the devOutbox collection instead. */
+/** Sends one email and returns its id: through Gmail when that is set up, otherwise through Resend. In emulator mode it is stored in the devOutbox collection instead. */
 export async function sendEmail(mail: Email): Promise<string> {
   const { to, subject, html, text, key } = mail;
   if (usingEmulators()) {
@@ -49,6 +50,7 @@ export async function sendEmail(mail: Email): Promise<string> {
     return ref.id;
   }
   requireEmail();
+  if (gmailReady()) return sendWithGmail(mail);
   const resend = new Resend(process.env.RESEND_API_KEY);
   const from = process.env.EMAIL_FROM || "GM Updates <onboarding@resend.dev>";
   for (let attempt = 0; ; attempt++) {

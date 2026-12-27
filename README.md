@@ -2,7 +2,7 @@
 
 A shared workspace for your team: tasks, daily updates, chat, docs, time tracking, reports and a planner for scheduled posts.
 
-It is a Next.js app. Sign-in and data live in Firebase (project `gmupdates`), and emails go out through Resend.
+It is a Next.js app. Sign-in and data live in Firebase (project `gmupdates`), and emails go out through Gmail or Resend.
 
 Two limits to know about:
 
@@ -85,6 +85,16 @@ The server needs its own access to Firebase to send emails, publish posts and de
 
 ### 7. Email
 
+**With Gmail.** Reaches any address, and is the quickest to set up.
+
+1. Turn on 2-step verification for the Gmail account, then create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Your normal password does not work.
+2. Put the address after `SMTP_USER=` and the app password after `SMTP_PASSWORD=`. Spaces in it don't matter.
+3. Set `APP_URL` to the public address of the app. Links in emails use it.
+
+Emails come from that Gmail address, and copies are in its Sent folder. A normal Gmail account can send to about 500 people a day. If the password was ever shared, delete it on the same Google page and make a new one.
+
+**With Resend.** Used when `SMTP_USER` or `SMTP_PASSWORD` is empty. Better for many emails, but needs your own domain.
+
 1. Create an account at [resend.com](https://resend.com).
 2. Under **Domains**, add your domain (a subdomain such as `mail.yourcompany.com` is best) and add the DNS records it shows you. Wait until it says *Verified*.
 3. Under **API keys**, create a key with **Sending access** only, limited to that domain. Put it after `RESEND_API_KEY=`.
@@ -123,7 +133,7 @@ A post that is missed for more than 7 days, for example because nothing called t
 
 ### 9. Put it online
 
-On [Vercel](https://vercel.com/new): import the repository, then add these under **Settings > Environment Variables** before the first deploy: `RESEND_API_KEY`, `EMAIL_FROM`, `FIREBASE_SERVICE_ACCOUNT` (without the outer quotes), `CRON_SECRET`, `APP_URL`. Do not set `NEXT_PUBLIC_USE_EMULATORS`. Check that Vercel's plan allows your use: the free plan is for personal, non-commercial projects.
+On [Vercel](https://vercel.com/new): import the repository, then add these under **Settings > Environment Variables** before the first deploy: `SMTP_USER` and `SMTP_PASSWORD` (or `RESEND_API_KEY` and `EMAIL_FROM`), `FIREBASE_SERVICE_ACCOUNT` (without the outer quotes), `CRON_SECRET`, `APP_URL`. Do not set `NEXT_PUBLIC_USE_EMULATORS`. Check that Vercel's plan allows your use: the free plan is for personal, non-commercial projects.
 
 On your own server: run `npm run build`, then `npm start` behind HTTPS, with the same variables in `.env.local`.
 
@@ -132,6 +142,8 @@ Afterwards add the new address to the authorized domains (step 2).
 ## Who can delete
 
 Tasks and posts can be deleted by the person who made them and by admins. A repeating task stays with whoever made the first one. Lists and spaces can also be deleted by whoever made them, unless they hold tasks made by other people: then only an admin can. Everyone on the team can still edit tasks and posts.
+
+The owner can also clear old data by date, under **Settings > Danger zone**: finished or unfinished tasks, chat messages, daily updates, posts, time entries and notifications. It first shows how many items there are, and deletes them only after you type DELETE. This can't be undone. It needs the service account (step 6). Firebase's free plan allows 20,000 deletes a day; if a large clean-up stops there, start it again the next day.
 
 ## Notifications
 
@@ -162,7 +174,7 @@ The app can tell people about daily updates, posts, messages and tasks, also whe
 | `redirect_uri_mismatch` from Google | Add the redirect address from step 1 to the OAuth client |
 | Workspaces can't be loaded | Publish the rules, step 4 |
 | "The server isn't connected to Firebase yet" | Step 6 |
-| "Email isn't set up" or "Resend refused this address" | Step 7 |
+| "Email isn't set up", "Gmail rejected the sign-in" or "Resend refused this address" | Step 7 |
 | Scheduled posts stay scheduled | Run `npm run jobs -- --once` and read the message. If it can't finish the posts job, the index from step 4 is missing or still being built |
 
 ## For developers

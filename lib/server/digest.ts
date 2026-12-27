@@ -1,16 +1,7 @@
-import { shiftDay } from "../dates";
+import { localTime, shiftDay } from "../dates";
 import type { DailyUpdate, Day, Space, Task, TaskList, Workspace } from "../types";
 import type { Digest } from "./templates";
 
-/** Calendar day, hour and weekday on the workspace's own clock. An unknown timezone counts as UTC. */
-export function localTime(now: number, timeZone: string): { day: Day; hour: number; weekend: boolean } {
-  const read = (tz: string) => Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(now).map((x) => [x.type, x.value]),
-  );
-  let v: Record<string, string>;
-  try { v = read(timeZone); } catch { v = read("UTC"); }
-  return { day: `${v.year}-${v.month}-${v.day}`, hour: Number(v.hour), weekend: v.weekday === "Sat" || v.weekday === "Sun" };
-}
 /** The local day whose digest should go out now, or null. A late scheduler still sends it later that day. */
 export function digestDue(ws: Pick<Workspace, "digestEnabled" | "digestHour" | "timezone"> & { lastDigestDay?: Day }, now: number): Day | null {
   const { day, hour } = localTime(now, ws.timezone);

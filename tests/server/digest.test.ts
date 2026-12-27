@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultStatuses } from "@/lib/constants";
-import { digestDue, digestFor, localTime, type DigestSource } from "@/lib/server/digest";
+import { dayStart, isDay, localTime } from "@/lib/dates";
+import { digestDue, digestFor, type DigestSource } from "@/lib/server/digest";
 import { explain, shouldRetry } from "@/lib/server/email";
+import { explainGmail, shouldRetryGmail } from "@/lib/server/gmail";
 import { parseServiceAccount } from "@/lib/server/admin";
 import type { DailyUpdate, Space, Task, TaskList } from "@/lib/types";
 
@@ -23,6 +25,15 @@ describe("when a digest goes out", () => {
     expect(localTime(at("2026-01-05T18:30:00Z"), "Asia/Kolkata")).toEqual({ day: "2026-01-06", hour: 0, weekend: false });
     expect(localTime(at("2026-07-01T07:00:00Z"), "Europe/London").hour).toBe(8);
     expect(localTime(at("2026-01-04T07:00:00Z"), "Not/AZone")).toEqual({ day: "2026-01-04", hour: 7, weekend: true });
+  });
+  it("knows when a day begins on another clock, also when the clocks change", () => {
+    expect(dayStart("2026-01-06", "Asia/Kolkata")).toBe(at("2026-01-05T18:30:00Z"));
+    expect(dayStart("2026-03-29", "Europe/London")).toBe(at("2026-03-29T00:00:00Z"));
+    expect(dayStart("2026-03-30", "Europe/London")).toBe(at("2026-03-29T23:00:00Z"));
+    expect(dayStart("2026-07-01", "Pacific/Kiritimati")).toBe(at("2026-06-30T10:00:00Z"));
+    expect(dayStart("2026-07-01", "Etc/GMT+12")).toBe(at("2026-07-01T12:00:00Z"));
+    expect(dayStart("2026-07-01", "Not/AZone")).toBe(at("2026-07-01T00:00:00Z"));
+    expect(["2026-02-28", "2026-02-30", "2026-13-01", "26-01-01", ""].map(isDay)).toEqual([true, false, false, false, false]);
   });
   it("stays quiet when turned off", () => expect(digestDue({ ...ws, digestEnabled: false }, at("2026-01-05T15:00:00Z"))).toBeNull());
 });
@@ -63,6 +74,46 @@ describe("email failures", () => {
   });
 });
 
+const mail = { to: "a@example.com", subject: "s", html: "h", text: "t", key: "invite/1" };
+describe("sending through Gmail", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.doUnmock("nodemailer"); vi.resetModules(); });
+  /** Gmail answers with each of these in turn. */
+  const setUp = async (answers: (Error | null)[]) => {
+    vi.stubEnv("NEXT_PUBLIC_USE_EMULATORS", "");
+    vi.stubEnv("RESEND_API_KEY", "re_fake_for_tests");
+    vi.stubEnv("SMTP_USER", " studio@gmail.com ");
+    vi.stubEnv("SMTP_PASSWORD", "abcd efgh ijkl mnop");
+    const logs = [vi.spyOn(console, "info"), vi.spyOn(console, "error")].map((s) => s.mockImplementation(() => {}));
+    const sent: Record<string, unknown>[] = [];
+    const options: { auth?: object }[] = [];
+    vi.resetModules();
+    vi.doMock("nodemailer", () => ({ default: { createTransport: (o: object) => { options.push(o); return { close: () => {}, sendMail: async (m: Record<string, unknown>) => { sent.push(m); const e = answers.shift(); if (e) throw e; } }; } } }));
+    const { sendEmail } = await import("@/lib/server/email");
+    return { sendEmail, sent, options, logged: () => JSON.stringify(logs.map((l) => l.mock.calls)) };
+  };
+  const failure = (f: object) => Object.assign(new Error("abcdefghijklmnop"), f);
+  it("comes before Resend, sends as the Gmail account and tries again when Gmail is busy", async () => {
+    const g = await setUp([failure({ code: "EENVELOPE", responseCode: 451, response: "451 4.3.0 try later" }), null]);
+    const id = await g.sendEmail(mail);
+    expect(g.options[0]).toMatchObject({ host: "smtp.gmail.com", secure: true, auth: { user: "studio@gmail.com", pass: "abcdefghijklmnop" } });
+    expect(g.sent).toHaveLength(2);
+    expect(g.sent[1]).toMatchObject({ to: "a@example.com", from: { name: "GM Updates", address: "studio@gmail.com" }, messageId: id });
+    expect(g.sent[0].messageId).toBe(id);
+    expect(g.logged()).not.toContain("abcdefghijklmnop");
+  });
+  it("does not repeat a wrong password, and never shows it", async () => {
+    const g = await setUp([failure({ code: "EAUTH", responseCode: 535, response: "535 5.7.8" })]);
+    await expect(g.sendEmail(mail)).rejects.toMatchObject({ status: 503, message: expect.stringContaining("app password") });
+    expect(g.sent).toHaveLength(1);
+    expect(g.logged()).not.toContain("abcdefghijklmnop");
+  });
+  it("only tries again when the message was certainly not taken", () => {
+    expect([{ code: "ECONNECTION", command: "CONN" }, { code: "EDNS" }, { responseCode: 421 }].map(shouldRetryGmail)).toEqual([true, true, true]);
+    expect([{ code: "ESOCKET", command: "DATA" }, { responseCode: 550 }, { responseCode: 550, response: "550 5.4.5 Daily user sending limit exceeded" }, { responseCode: 454, code: "EAUTH" }].map(shouldRetryGmail)).toEqual([false, false, false, false]);
+    expect(explainGmail({ responseCode: 550, response: "550 5.4.5 Daily user sending limit exceeded" }).message).toMatch(/limit for today/);
+  });
+});
+
 describe("sending through Resend", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
   it("retries with the same idempotency key, then returns the id", async () => {
@@ -84,7 +135,7 @@ describe("sending through Resend", () => {
     vi.stubEnv("NEXT_PUBLIC_USE_EMULATORS", "");
     vi.stubEnv("RESEND_API_KEY", "");
     const { sendEmail } = await import("@/lib/server/email");
-    await expect(sendEmail({ to: "a@example.com", subject: "s", html: "h", text: "t", key: "invite/1" })).rejects.toMatchObject({ status: 503, message: expect.stringContaining("RESEND_API_KEY") });
+    await expect(sendEmail({ to: "a@example.com", subject: "s", html: "h", text: "t", key: "invite/1" })).rejects.toMatchObject({ status: 503, message: expect.stringContaining("SMTP_USER") });
   });
 });
 
